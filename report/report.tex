@@ -1,0 +1,293 @@
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{etoolbox}
+\makeatletter
+\AtBeginDocument{\patchcmd{\maketitle}{\twocolumn[\@maketitle]}{\@maketitle}{}{\errmessage{Title patch failed}}}
+\makeatother
+\usepackage[UTF8,scheme=plain,fontset=fandol]{ctex}
+\usepackage{booktabs,amsmath,amssymb,graphicx,xcolor}
+\definecolor{ink}{HTML}{54378B}
+\hypersetup{colorlinks=true,urlcolor=ink,citecolor=ink,linkcolor=ink}
+\newcommand{\lead}[1]{\par\smallskip\noindent{\bfseries\color{ink}#1}\quad}
+\newcommand{\wide}[2]{{\centering\includegraphics[width=.82\textwidth]{#1.pdf}\par\smallskip\begin{minipage}{.97\textwidth}\small\refstepcounter{figure}\textbf{图 \thefigure}\quad #2\end{minipage}\par\vspace{10pt}}}
+\newcommand{\tab}[1]{\par\vspace{2pt}\refstepcounter{table}\noindent{\small\textbf{表 \thetable}\quad #1}\par\nopagebreak[4]}
+\newcommand{\tabnote}[1]{\par\vspace{-2pt}\noindent{\footnotesize #1}\par\vspace{2pt}}
+\renewcommand{\arraystretch}{0.80}
+\newcommand{\tbd}[1]{{\color{red!70!black}\footnotesize[待补：#1]}}
+\renewcommand{\abstractname}{摘要}
+\renewcommand{\refname}{参考文献}
+\setlength{\parindent}{1em}
+\raggedbottom
+\renewcommand{\normalsize}{\fontsize{10pt}{12.0pt}\selectfont
+\abovedisplayskip=4pt\belowdisplayskip=4pt\abovedisplayshortskip=3pt\belowdisplayshortskip=3pt}
+\renewcommand{\small}{\fontsize{9.5pt}{11.6pt}\selectfont}
+\setlength{\titlebox}{3.4cm}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{0pt}{-8pt}{3pt}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{-5pt}{2pt}{\normalsize\bfseries}}
+\makeatother\setlength{\tabcolsep}{14pt}
+\captionsetup[figure]{name=图,labelsep=quad,font=small,labelfont=bf}
+\makeatletter
+\renewcommand\refname{参考文献}
+\makeatother
+\title{读得出拼音，能否写得更好？\\中文自回归模型的多尺度语音记忆}
+\author{Enbo Zhang \\ 2026013288 \And Zhixian Ma \\ 2026011099}
+\begin{document}\onecolumn\normalsize
+\maketitle
+\begin{abstract}
+写作者落笔之前，常会把句子在心里读一遍。给中文语言模型一份显式的读音，是否也能帮它选对下一个词？我们在 Qwen3-1.7B-Base 上把问题拆成两半：模型自己已经知道多少读音，把读音显式交还给它能改善多少预测。冻结主干的线性探针能恢复 93.78\% 的完整拼音，但单字查表就有 99.38\%，高分多半来自字形身份；韵律边界的探针 F1 为 50.77，去掉标点位置的捷径后降到 38.20，直接让模型标注只有 19.96 与 7.60（零示例与双示例）。在长文本上，我们给解码器接上由因果卷积、可学习查询与交叉注意组成的多尺度语音记忆，并在 LM Head 之前加了一路只看最近 8 个词元、一路看全部 38 个记忆槽的门控读取。生成实验以四种组合分离局部拼音监督与预训练的作用，并用奖励模型与分布指标评测续写质量。\tbd{主要结果}。
+\end{abstract}
+
+\section{问题}
+写作者常常默读自己写下的句子，读着拗口，就换个词、挪个逗号。汉语的轻重缓急因此多半在选词、短语长短和标点上留下过痕迹。这些痕迹有多少已经被语言模型用着，又有多少需要额外提醒？
+
+英语用字母拼写，\emph{night} 和 \emph{light} 共享的 \emph{ight} 本身就带着押韵的线索。汉字是表意文字，声旁能提示读音，比如“清”与“情”同声同韵而调不同，可声调在字形里没有稳定的标记。BPE 又加了一层：它按频次合并字节序列，“银行”常被合并成一个词元，而这个词元的编号并不说明它由 yín、háng 两个音节组成，也不说明末字与“航”同音。中文预训练并非没有用过读音，ChineseBERT 就把字形和拼音编码进了表示 \citep{sun}。我们关心的问题更窄：对一个已经读过海量中文的自回归模型，微调时加入一条只读历史的语音分支，能不能帮它预测原文？全文分三步：第 2 节测 Qwen 已经会多少读音，第 3 节构建多尺度语音记忆，第 4 节报告消融与生成评测。
+
+\section{Qwen 已有的语言知识}
+\lead{本文用到的两类语言知识。}一类是拼音：一个汉字的音节拆成声母、韵母与声调三部分，“马”读 mǎ，声母 m，韵母 a，第三声；声调有四声，另加轻声（如“的”），单独算作第 5 类；三项全对才记作拼音命中。另一类是韵律边界：它回答的问题是，读到这个字，哪一级语音单位结束了？下面的句子取自短句语料，每处只标结束的最高层级。
+
+\smallskip\centerline{于一九八七年\textcolor{ink}{\#3}，“魔法\textcolor{ink}{\#1}小帽\textcolor{ink}{\#2}”便就此\textcolor{ink}{\#1}诞生\textcolor{ink}{\#4}。}\smallskip
+
+“魔”后没有标记（0），它和“法”连读成一个节奏单位，即韵律词；“法”后的 \#1 表示这个词结束，后面仍接着读“小帽”。两个韵律词组成更大的韵律短语“魔法小帽”，到“帽”才出现 \#2。“于一九八七年”可以带着自己的音高走势读完，后半句另起一段语调，所以“年”后标语调短语边界 \#3，“生”后标 \#4，整句结束。这些层级描述的是一种读法：边界可以靠音节拉长或音高变化体现，不必有静音。重音说的是哪个音节更突出，本文只研究文本里的分组标签，没有测量重音、音高或停顿时长。
+
+\lead{实验之前，先看 Qwen 本来会多少。}如果文字里已经学过这些知识，再显式地加一遍可能只是重复。我们冻结 Qwen3-1.7B-Base，在每一层各训一只线性探针：对每个目标字截取到它为止的前缀，用该层最后一个词元的 2,048 维隐状态预测读音或边界，在开发集上选择层、在测试集上报告结果。用线性头只测已经写在隐状态里的信息；非线性头会学出新东西、分不清来源，这些数字是下界。另做一项能力测试：直接提问，把带标记的句子当题目让模型作答（零示例或双示例），看它能否用现成词表说出这些知识。两条简单规则作参照：拼音取训练集里最常见的读音，边界按后一字是否标点报。三者可见信息不同，数字不宜互比。语料取自 \href{https://huggingface.co/datasets/jackiexiao/tts-frontend-dataset/blob/main/zh_cn/prosody.txt}{TTS Frontend Dataset 的中文韵律文件}，训练 20,000 句、开发 1,000 句、测试 2,970 句，细节见附录 A。
+
+\begin{figure}[t]
+\centering\includegraphics[width=.90\textwidth]{layers.pdf}
+\caption{冻结 Qwen 的逐层读出。(a) 完整拼音准确率，(b) 强边界 F1。横轴依次为输入嵌入、28 层与最终归一化，点为三个随机种子的均值，实心大点是选出的层。紫色虚线是两种简单参照（单字查表、“后一字是标点”的规则）。}
+\label{fig:layers}
+\end{figure}
+
+\subsection{拼音}
+拼音以完整音节为单位评估：声母、韵母、声调三项全对才记正确（如“马”须答 m、a、第三声）。测试集含 71,397 个可评分汉字位。
+
+\begin{samepage}
+\begin{center}\small
+\begin{tabular}{llr}\toprule
+方法 & 能看到什么 & 完整拼音准确率\\\midrule
+参照：取训练集最常见读音 & 只有这个字本身 & 99.38\\
+线性探针（冻结模型） & 到这个字为止的前缀 & 93.78\\
+直接提问，零示例 & 整句与题目格式 & 0.12\\
+直接提问，双示例 & 整句、题目格式与两个例子 & 25.05\\\bottomrule
+\end{tabular}
+\end{center}
+\tab{拼音：线性探针与直接提问的完整拼音准确率。}
+\label{tab:py}
+\tabnote{注：准确率为声母、韵母、声调全对的比例（\%），越高越好。}
+\end{samepage}
+
+按训练集为每个字取最常见读音的参照规则达到 99.38\%，比最高的一层探针（第 1 层，93.78\%）高 5.60 个百分点；仅在词典多音字子集上仍为 99.01\%。该规则不使用上下文，说明总体准确率主要反映字形身份，不足以证明上下文消歧能力。图~\ref{fig:layers}(a) 中探针准确率在第 1 层最高，随层数加深下降。
+
+直接提问的结果显著更低：固定抽取的 500 句（12,029 个可评分字位）上，零示例命中 15 个（0.12\%），双示例命中 3,013 个（25.05\%）；格式错误计入分母，结果受格式遵循影响。
+
+\subsection{韵律边界}
+边界评估以“第 2 级及以上”为正类，句末字不计。测试集约每八个字一个边界，全判“无边界”准确率约 87.6\% 但召回为零，故采用 F1。
+
+\begin{samepage}
+\begin{center}\small
+\begin{tabular}{llr}\toprule
+方法 & 能看到什么 & 边界 F1\\\midrule
+参照：后一字为标点即报边界 & 下一个字 & 70.05\\
+线性探针（冻结模型） & 到这个字为止的前缀 & 50.77\\
+直接提问，零示例 & 整句与题目格式 & 19.96\\
+直接提问，双示例 & 整句、题目格式与两个例子 & 7.60\\\bottomrule
+\end{tabular}
+\end{center}
+\tab{韵律边界：线性探针与直接提问的边界 F1。}
+\label{tab:bnd}
+\tabnote{注：F1 以“有边界”（第 2 级及以上）为正类（\%），越高越好；句末字不计。}
+\end{samepage}
+
+探针的边界 F1 为 50.77，去除紧邻标点的位置后为 38.20。以“后一字为标点”为判据的参照规则达到 70.05；该规则读取下一个字，标点是一条明显捷径。图~\ref{fig:layers}(b) 的实心点为按原联合训练开发集损失选出的第 2 层，更深层在测试集上的 F1 更高，因此 50.77 不是最优层的读数。
+
+直接提问时，模型在标记的间隙输出 0 或 1：零示例 F1 为 19.96，双示例降至 7.60，11,831 个间隙中仅预测 218 个正例，其中 62 个正确。
+
+两项测试表明：读音信息存在于 Qwen 的隐状态且线性可读（93.78\%），但高分大半来自字形身份；韵律边界的线性读出为 50.77，低于仅看标点的规则（70.05）。可读出并不意味着生成时会利用这些信息，下一节把读音接入生成过程。
+
+\section{多尺度语音记忆}
+我们提出\textbf{多尺度语音记忆}框架：它在 Qwen 的文本主干之外增加一条只读历史的语音分支，把已经写下的字音编码成表示，按不同尺度汇总成记忆，再经交叉注意交还给生成过程。图~\ref{fig:model} 是最终系统（V2）的一次生成：左边文本主干只生成文字，右边语音与韵律分支的产出在第 7 层、第 14/21 层和 LM Head 之前进入主干，另有三组辅助头只在训练时工作。初版 V1 及其诊断见附录 B。
+
+统一记号：$t$ 为当前有效词元，$\tau\le t$ 为历史有效词元，$i$ 为词元内汉字位，$k=0,\dots,7$ 为尺度（$k=0$ 即词元表示 $H^0$，$k>0$ 为过 $k$ 层卷积），$\ell$ 为主干层号；$\mathrm{LN}$ 为层归一化，$\mathrm{Attn}$ 为多头注意力，$[\,;\,]$ 为拼接。
+
+\begin{figure}[t]
+\centering\includegraphics[width=.90\textwidth]{model.pdf}
+\caption{多尺度语音记忆（V2）的一次生成。文本主干为 Qwen3-1.7B-Base 加 LoRA（每层自注意力的查询与值投影上秩 8 的低秩增量）；语音与韵律分支先按词元对齐汉字与拼音，再经因果卷积和可学习查询形成动态记忆，在第 7 层与语义融合后，供第 14、21 层和 LM Head 前的读取。虚线框为仅训练时使用的辅助头。}
+\label{fig:model}
+\end{figure}
+
+\subsection{嵌入：把字与音节对齐到词元}
+我们保留 Qwen 的词表与语言模型头。字节级 BPE 的增量解码器只在凑齐一个完整汉字时交付它；含有汉字的词元称为有效词元，标点等其他词元留在主干里，不推进记忆，也不接收记忆的残差。对有效词元内的第 $i$ 个汉字 $c_i$，查表得到字符嵌入 $E_c(c_i)\in\mathbb R^{128}$，按实验条件加上读音：
+\begin{equation}
+ x_i=E_c(c_i)+W_p[E_s(s_i);E_f(f_i);E_t(t_i)],
+\end{equation}
+这里 $s_i,f_i,t_i$ 为声母、韵母与声调，嵌入维数 32、64、16，拼接后由 $W_p\in\mathbb R^{128\times112}$ 投影；纯字符条件省去第二项。给 $x_i$ 加上位置嵌入并在序列前端拼接可学习的池化标记后，两层 Transformer 编码器在词元内交换信息，池化位置的输出作为整个词元的表示 $H^0_t\in\mathbb R^{128}$。读音只从当前词元已经交付的文字里解析，训练和生成看到的信息因此完全一致；代价是多音字少了一部分上下文，例如“银行”拆成两个词元时“行”看不到“银”。整句消歧得到的读音只用于探针监督，不进生成路径。
+
+\subsection{局部特征与多尺度：倍增卷积与可学习查询}
+与文字不同，语音特征有很强的局部结构：声调组合、押韵与连读多半只在相邻几个音节里成立，而作用的范围又随层级从几个音节扩展到整段。我们因此采用“倍增 + 卷积”结构：在词元表示 $H^0_t$ 上接七层核宽为 2 的左填充因果卷积，第 $k$ 层（$k=1,\dots,7$）的膨胀率 $d_k=2^{k-1}$：
+\begin{equation}
+ H^k_t=\mathrm{GELU}\bigl(W^k_{1}H^{k-1}_{t-d_k}+W^k_{2}H^{k-1}_t+b_k\bigr),\qquad
+ R_k=R_{k-1}+d_k,\quad R_0=1,
+\end{equation}
+其中 $t-d_k<1$ 的位置填零，$R_k$ 为第 $k$ 个尺度的感受野。八个尺度（$k=0,\dots,7$）的感受野依次为 1、2、4、…、128 个有效词元（RF128）；所有 $d_k$ 取 1 时最宽覆盖 8 个（RF8）。
+
+局部规律由卷积提取，不同尺度需要哪些信息则由查询来选。借鉴 BLIP-2 的可学习查询 \citep{li}，每个尺度维护一组可学习查询 $Q_k\in\mathbb R^{n_k\times128}$，八组依次有 16、8、4、2、2、2、2、2 个，共 38 个。查询先在自己组内做自注意力，得到 $\tilde Q_k=Q_k+\mathrm{SelfAttn}(Q_k)$；对其中一行查询 $q$，把同尺度的 $H^k_\tau$ 投影为键和值 $K^k_\tau=\mathrm{norm}(W^K_kH^k_\tau)$、$V^k_\tau=W^V_kH^k_\tau$（$\mathrm{norm}$ 为逐行 $\ell_2$ 归一化），截至 $t$ 的槽表示为
+\begin{equation}
+\begin{aligned}
+ a^k_\tau(q)&=\exp\!\bigl(6\cos(q,K^k_\tau)\bigr),\\
+ s_{k,t}(q)&=\mathrm{LN}\!\left(q+\frac{\sum_{\tau\le t}a^k_\tau(q)\,V^k_\tau}{\sum_{\tau\le t}a^k_\tau(q)}\right).
+\end{aligned}
+\end{equation}
+随后接前馈网络 $M_{k,t}(q)=s_{k,t}(q)+\mathrm{MLP}_k\bigl(s_{k,t}(q)\bigr)$；对 $\tilde Q_k$ 的 $n_k$ 行并行计算，即得尺度 $k$ 的动态记忆 $M_{k,t}\in\mathbb R^{n_k\times128}$。分子与分母分开累加，每读到一个有效词元只需加上当前项，可增量更新。卷积决定局部特征能抽多远，查询决定记忆能读多长：即使卷积感受野只有 8，$M_{k,t}$ 仍汇总全部历史。当 $R_7>8$（RF32/64/128 对照）时，记 $N_t$ 为已见有效词元数：若 $N_t<R_k$，尺度 $k$ 的槽置零；各尺度选择打分再减 $\ln2\cdot k$，即尺度先验权重按 $2^{-k}$ 衰减；RF8 不启用。
+
+\subsection{语义依赖与生成：交叉注意}
+语音强烈依赖语义（同样一串拼音换一个语义分组，停连就会变），又要在生成下一个词元时起作用；这两件事都用交叉注意完成。先让语音表示读取语义：把 Qwen 第 7 层的隐状态 $h^{(7)}_\tau\in\mathbb R^{2048}$ 投影为 $\tilde h^{(7)}_\tau=W_7\,\mathrm{LN}(h^{(7)}_\tau)\in\mathbb R^{128}$ 后作为键与值，各尺度的槽 $M_{k,t}$ 作为查询，做一次带因果掩码的交叉注意（位置 $\tau>t$ 的键被屏蔽）：
+\begin{equation}
+ Z_{k,t}=\mathrm{LN}\bigl(M_{k,t}+\mathrm{CrossAttn}(M_{k,t},\tilde h^{(7)}_{\le t},\tilde h^{(7)}_{\le t})\bigr).
+\end{equation}
+$Z_{k,t}$ 称为韵律潜变量，第 14、21 层和最后一处读取用的都是它。第 7 层是在开发集上初步选定的，尚未逐层比较。
+
+再让解码器读取语音记忆。第 14、21 层各有一个读取器：设该层自注意力的输出为 $u^{(\ell)}_t$，先投影为查询 $q^{(\ell)}_t=W^{(\ell)}_q\mathrm{LN}(u^{(\ell)}_t)$，同一查询经线性层与 softmax 得八个尺度的权重 $\pi^{(\ell)}_{k,t}=\mathrm{softmax}_k(w^{(\ell)\top}q^{(\ell)}_t)$，并在每个尺度内对 $t$ 时刻的 $n_k$ 个槽做注意力 $r^{(\ell)}_{k,t}=\mathrm{Attn}(q^{(\ell)}_t,Z_{k,t},Z_{k,t})$，写回为该层自注意力输出的残差：
+\begin{equation}
+ u^{(\ell)}_t\leftarrow u^{(\ell)}_t+\tanh(g_\ell)\,W_{\ell}\sum_{k=0}^{7}\pi^{(\ell)}_{k,t}\,r^{(\ell)}_{k,t},
+\end{equation}
+其中 $g_\ell$ 为每层独立的标量门（初值 0.01，避免训练初期扰动原模型）。最后一处读取放在 LM Head 之前，直接决定下一个词元：记该位置的最终隐状态为 $h_t\in\mathbb R^{2048}$，查询 $q_t=W_Qh_t\in\mathbb R^{128}$，一路对最近 8 个有效词元的 $H^0$（含当前词元，不足处填零）做注意力，一路对 $t$ 时刻 38 个韵律潜变量槽 $\{Z_{k,t}\}_{k=0}^7$ 做注意力：
+\begin{equation}
+\begin{aligned}
+ h'_t&=h_t+g^{\rm L}_t W_{\rm L}\,\mathrm{Attn}_{\rm L}(q_t,H^0_{t-7:t})+g^{\rm G}_t W_{\rm G}\,\mathrm{Attn}_{\rm G}(q_t,\{Z_{k,t}\}_{k=0}^{7}),\\
+ P(x_{t+1}\mid x_{\le t})&=\mathrm{softmax}(W_{\rm LM}h'_t),
+\end{aligned}
+\end{equation}
+其中 $g^{\rm L}_t,g^{\rm G}_t=\sigma(W_gh_t+b_g)\in(0,1)^2$ 为两路的门，$b_g=(-4,-4)$，$W_{\rm L},W_{\rm G}\in\mathbb R^{2048\times128}$ 为输出投影。局部一路不经过卷积与查询的压缩，把最近几个音节的精确读音直接送到选词位置；全局一路提供跨尺度的整体语音统计。
+
+\subsection{自回归生成}
+自回归生成时，历史只有模型自己的输出。每步先由边界头预测下一有效词元的边界 $b_{t+1}$，连同文字状态选出下一词元 $x_{t+1}$；选定后把该词元的汉字、由已写文字解析的拼音与预测边界写回历史并更新记忆。模型用的是自己预测的韵律而非标注。
+
+\subsection{微调目标：LoRA、KL 约束与辅助头}
+微调采用 LoRA \citep{hu}：冻结 Qwen 的全部原始权重，只在每层自注意力原有的查询与值投影旁各并联一条低秩支路，$W$ 变成 $W+\frac{\alpha}{r}BA$（$A$ 为 $r\times d$、$B$ 为 $d\times r$，秩 $r=8$，$B$ 初始为零，只训练 $A,B$）；加上语音分支与读取层，整个可训练部分约 700 万参数。为了不在微调中丢掉原模型的语言能力，以冻结主干 $p_0$ 为教师加一项 KL 约束：
+\begin{equation}
+ \mathcal L=\mathcal L_{\rm LM}+0.1\,D_{\rm KL}(p_0\Vert p_\theta)+\mathcal L_{\rm aux},\qquad
+ \mathcal L_{\rm LM}=-\sum_t\log p_\theta(x_{t+1}\mid x_{\le t}),
+\end{equation}
+其中 $p_\theta$、$p_0$ 分别为微调模型与冻结主干的下一词元分布（前者由 $h'_t$ 经 $W_{\rm LM}$ 给出）；KL 项约束微调分布不偏离原模型。$\mathcal L_{\rm aux}$ 不参与下一词元的预测，只在训练时监督语音分支：
+\begin{equation}
+ \mathcal L_{\rm aux}=0.1\,\mathcal L_{\rm py}+0.05\,\mathcal L_{\rm bnd}+0.05\,\mathcal L_{\rm hist}.
+\end{equation}
+局部拼音项 $\mathcal L_{\rm py}$ 在池化后的 $H^0_t$ 上接三个线性头（26/45/6 类），预测当前词元末字的声母、韵母、声调，三项交叉熵取平均；边界项 $\mathcal L_{\rm bnd}$ 与历史分布项 $\mathcal L_{\rm hist}$ 共用 38 个韵律潜变量的均值 $\bar Z_t=\frac{1}{38}\sum_{k=0}^{7}\sum_{p=1}^{n_k}Z_{k,t,p}$（$Z_{k,t,p}$ 为尺度 $k$ 的第 $p$ 个槽），分别接五分类头预测下一有效词元边界与 77 维（26/45/6）头拟合近 128 词元的声韵调经验分布。辅助头仅训练时接入，推理时移除，无需有声标签；其余见附录 A。
+
+\section{结果}
+\subsection{V2 的组件与感受野}
+这组排除辅助监督：从 Qwen3-1.7B-Base 出发，两轮，只用语言模型损失与 KL，不做 E5 初始化；逐项加部件（表~\ref{tab:v2}），最后两行把完整 V2 的感受野换成 32、128；只跑种子 42。
+
+\par\noindent\begin{minipage}{\linewidth}
+\centering\small
+\begin{tabular}{lrr}\toprule
+加入的部件&PPL（42）&备注\\\midrule
+字符 + 最终层局部读取&\tbd{}&无卷积、无查询槽\\
++ 卷积（RF8）&\tbd{}&无查询槽、无 14/21 读取\\
++ 查询记忆 + 第 7 层语义融合&\tbd{}&纯字符\\
++ 显式拼音（完整 V2）&\tbd{}&---\\
+拼音换成置换音节码&\tbd{}&---\\
+完整 V2，感受野 32&\tbd{}&---\\
+完整 V2，感受野 128&\tbd{}&---\\\bottomrule
+\end{tabular}\par
+\raggedright
+\tab{V2 的组件消融与感受野（种子 42，仅 LM 与 KL 损失）。}
+\label{tab:v2}
+\tabnote{注：PPL 为测试困惑度，越低越好。}
+\end{minipage}\par\smallskip
+
+表 3 从上到下依次加入卷积、查询记忆与第 7 层语义融合、显式拼音；置换码一行对照真实音节结构，最后两行只改感受野；相邻两行只差一个部件。\tbd{七档结果}。
+
+\subsection{生成主实验：局部拼音监督与语音分支预训练}
+主实验在 RF8 完整 V2 上比较语音分支初始化（V1 检查点或 E5 预训练编码器，见附录 A）与局部拼音损失（0.1）。四种组合各跑两个种子，都带拼音输入及 0.05 边界损失、0.05 历史 128 位分布损失；同种子配对即得两类效应。
+
+前两组取 V1 的加拼音检查点（含 Qwen LoRA 与读取器），后两组换 E5 编码器、卷积与查询记忆，其余同种子初始化。预算同附录 A：两轮、批大小 2、学习率 0.0001、KL 系数 0.1。种子 42 四组已完成，PPL 35.15--35.16；种子 43 前两组已完成，见表~\ref{tab:e6}。
+
+\begin{samepage}
+\begin{center}\small
+\begin{tabular}{lrrrr}\toprule
+初始化&局部拼音&PPL（42）&PPL（43）&平均\\\midrule
+V1&---&35.1518&35.1484&35.1501\\
+V1&0.1&35.1601&35.1407&35.1504\\
+E5&---&35.1576&\tbd{}&\tbd{}\\
+E5&0.1&35.1640&\tbd{}&\tbd{}\\\bottomrule
+\end{tabular}
+\end{center}
+\tab{生成主实验（E6）：四种组合各两个种子。}
+\label{tab:e6}
+\tabnote{注：PPL 为测试困惑度，越低越好。}
+\end{samepage}
+
+种子 42 四组 PPL 35.1518、35.1601、35.1576、35.1640（差最大 0.012）；种子 43 前两组 35.1484、35.1407。只有两个种子，不作显著性结论；四组都含边界与历史分布损失，可归因的是局部拼音监督与预训练，而非边界损失本身。
+
+\subsection{生成质量}
+生成质量按附录 A 每条前缀续写一次并打分，按前缀重采样给区间。与表 4 同序四组 Skywork 均分为 -7.64、-7.78、-7.58、-7.66（CI 约 $\pm0.28$，差值区间跨 0），Distinct-2 0.261--0.266、重复四元组 0.548--0.558、平均长度均 128（无 EOS），Qwen 特征 MAUVE（8 聚类）0.282、0.294、0.235、0.249（16/32 聚类 0.155--0.172、0.109--0.126）。奖励为自动代理。
+
+\subsection{回到第 2 节的测试}
+第 2 节四项读数（冻结 Qwen）为 93.78\%、25.05\%、50.77\%、19.96\%（依次为拼音探针、双示例、边界探针、零示例）；复测最终模型（V2/E6）：\tbd{四项读数}，若语音分支学到知识应更高。
+
+\enlargethispage{4\baselineskip}
+\section{结论与局限}
+第 2 节表明读音线性可读（93.78\%）但高分大半来自字形身份，边界（50.77\%）更难且有标点捷径。V1（附录 B）：显式拼音八组配对均未降困惑度，局部读音过卷积与记忆槽后几乎不可复原，辅助监督把潜变量推向“读出近期语音分布”。V2 加入局部直送 LM Head、语义融合与辅助监督；\tbd{V2 主实验、消融、复测与生成结论}。
+
+局限：
+\begin{enumerate}\setlength{\itemsep}{0pt}
+\item 时间与经费有限：数据集较小，大部分标签来自自动标注与教师模型，没有人工读者评测；随机种子少，结果随机性较大。
+\item 架构尝试较少：模型架构只经过两次改动，仍有提升空间。
+\item 受时间限制，proposal 中提到的对抗训练没有进行。
+\end{enumerate}
+
+\section*{AI 使用情况与分工}
+两人都是大一本科生，没上过 LLM 课，编码能力有限。框架由我们提出，绝大部分代码在提供框架或经审查后由 AI 完成（含模型架构与测试脚本）。分工：马知贤做架构设计与实验，张恩博做数据采集与报告。
+
+\clearpage
+\appendix
+\footnotesize
+\section{实验设置与复现配置}
+\textbf{语料。}短句语料取自 \href{https://huggingface.co/datasets/jackiexiao/tts-frontend-dataset/blob/main/zh_cn/prosody.txt}{TTS 前端数据集的中文韵律文件}：原文用 \#1--\#4 标出韵律词、韵律短语、语调短语和句末，去标记后保留标点，去重后训练 20,000 句、开发 1,000 句、测试 2,970 句。生成微调用长文本：项目收集的 Xuges 散文与 \href{https://huggingface.co/datasets/hakimi20274/chinese-literature-longcontext-1b}{Chinese Literature Long Context} 图书，按作品划分后去重，取互不重叠的 513 词元窗口，每窗至少 250 个有效位置；训练、开发、测试分别有 11,847、549、505 个窗口，每轮预测 6,065,664 个词元，所有条件共用同一批文本和种子内相同的样本顺序。
+
+\textbf{标准读音从哪里来。}本文没有人工读音金标，短句的拼音标签是自动标注后交叉核对出来的。先用 pypinyin 0.55.0 按整句上下文取每个字的声母、韵母和本调（1--4 声，轻声记 5），再用 \href{https://pypi.org/project/g2pM/}{G2pM} 的双向 LSTM 对整句逐字预测；两者一致的位置才算可评分标签，不一致的一律屏蔽，除非有明确的上下文规则可以改判（共改写 29 处）。筛完后训练、开发、测试分别剩 581,074、24,307、71,397 个可评分汉字位。要注意两套自动标注一致也可能一起错（例如“颈部长度”的“长”都读成第三声），部分改判规则参考过测试样例，因此这是自动标准，不是人工读音真值。长文本辅助损失的拼音也来自同一核对，只作监督、不进输入。
+
+\textbf{边界标签从哪里来。}短句的韵律边界直接取 TTS 前端语料的原始 \#1--\#4 标记，不是人工听音标注，也没有声学测量（重音、音高、时长均未标注）；边界头评估时把 2--4 级并为“有边界”，排除每句末字。长文本的边界标签是两层双向 GRU 加标点规则的伪标签（见附录 B）。
+
+\textbf{探针与提示。}冻结探针对每个目标字截取到它为止的前缀、重新切分词元，在候选层用最后一个词元的 2,048 维状态训练线性分类器：拼音分三个输出头（26、45、6 维），边界头做五分类、评估时把 2--4 级并为正类，排除每句末字，另报不紧邻标点的位置；10 轮、学习率 $10^{-3}$、批量 1,024 字位、种子 42--44，主干以 BF16 推理、探针以 FP32 训练。直接标注固定抽 500 句，模型看整句，目标字用括号、间隙用竖线标出，只输出带数字声调的拼音或二值判断，分别给零个和两个训练示例，批量 32、贪心解码，格式错误也计入分母。边界结果取清洗前的四头联合选轮，拼音结果取清洗后三头复跑。
+
+\textbf{语音分支预训练（E5）。}不加载 Qwen，只在同样的长文本窗口上用纯语音目标（下一音节、当前音节、历史与未来语音分布）联合训练小 Transformer、卷积与查询槽，产物用于生成主实验 C、D 两组的初始化。
+
+\textbf{生成微调与评估。}冻结 Qwen 原始权重，训练秩为 8 的 LoRA（全部 28 层的查询与值投影 \citep{hu}）、语音分支与读取层：AdamW，学习率 $10^{-4}$，批大小 2，两轮（每轮 11,847 个窗口、512 个预测位），梯度裁剪 1，KL 系数 0.1，种子 42、43，按开发集负对数似然选轮次，测试困惑度取全部预测位置平均负对数似然的指数。V2 的语义状态取自第 7 层，LM Head 前两路门控偏置 $-4$；辅助权重：边界 0.05、历史 128 位分布 0.05、局部拼音 0.1，预测头只在训练时存在。生成质量固定取测试集 505 个窗口的前 128 个词元作前缀，贪心续写最多 128 个词元（遇 EOS 停止），报告 Skywork 奖励分（Skywork-Reward-V2-Qwen3-8B）、Distinct-2、重复四元组比例、平均长度与 MAUVE（以冻结 Qwen 末层表示为特征，8/16/32 聚类各取 5 个随机种子均值）。早期探针另有 50 轮、特征按训练集标准化的设定（2,000 个训练、200 个开发窗口，编码器学习率 $10^{-4}$）。
+
+\section{初版架构（V1）与预实验记录}
+正文的 V2 之前还有一版系统（V1），实验在 12 月 21 日至 22 日凌晨完成并封版。V1 与 V2 共用字符加拼音编码、因果卷积、查询记忆和第 14、21 层读取，区别在于 V1 没有第 7 层语义融合、没有 LM Head 前的局部与全局读取，也没有辅助监督。下表是它的组件对照组（均含 LoRA 与 KL，配置同附录 A）。
+
+\begin{samepage}
+\begin{center}\small\setlength{\tabcolsep}{12pt}
+\begin{tabular}{lrrr}\toprule
+附加分支&42&43&均值\\\midrule
+无&35.2331&35.2078&35.2204\\
+字符&35.1975&35.1825&35.1900\\
+字符与卷积&35.2338&35.2141&35.2239\\
+字符记忆&35.1958&35.1716&\textbf{35.1837}\\
+再加拼音&35.2110&35.1744&35.1927\\
+改用置换码&35.1987&35.1842&35.1915\\\bottomrule
+\end{tabular}
+\end{center}
+\tab{V1 的组件消融（长文本测试困惑度）。}
+\tabnote{注：原始 Qwen 未训练，单次评估为 37.3013；数值为测试困惑度，越低越好。}
+\end{samepage}
+
+最大的收益来自普通微调（37.30 对 35.22），字符记忆相对 LoRA 只再降约 0.10\%；卷积加进来反而略差，加上查询记忆才回到最好的一组；置换码在种子 42 下优于拼音、在 43 下略差。把最大感受野改为 32、64、128 时，八组“拼音减字符”的差值都在零以上（约 0.0003 至 0.0170），随宽度并不单调。
+
+\textbf{早期探针诊断。}在 RF8 的字符加拼音模型上做逐层探针，卷积前末字完整拼音的恢复率为 71.84\% 与 76.13\%，到第 7 层只剩 0.45\% 与 0.51\%；动态记忆槽（均值或任务查询）都约 0.40\%，低于猜最高频音节的 4.53\%。用任务查询探针监督语音分支并重新拟合独立探针后，最近 128 位的历史分布误差（JS$\times$100）从 3.79 降到 3.13，低于固定语料分布基线 3.64，完整音节准确率从 0.40\% 升到 2.31\%——潜变量没学会逐字复原读音，却更会描述这段话说的是哪些音。初测探针一度坍缩在 0.36\%，原因是对所有槽取均值后按开发集损失选了第 4 轮，99.96\% 的输出落在同一个声韵调组合上；取消早停、训练满 50 轮后也仅 0.446\%，改用任务查询探针初始化才避免。早期语料版本还试过限制大尺度贡献（35.055、35.048、35.041），样本不同，不跨版本排名。
+
+\textbf{数据与边界。}长文本的边界标签来自两层双向 GRU 加标点规则（训练集 75.4\% 的 3、4 级边界紧接标点），直接回灌会泄漏后文，只作监督目标；重音、基频与时长均缺失。短句测试集里 pypinyin 与 G2pM 有 1,669 处分歧，排除规则命中后探针为 93.79\%，仍属自动标注评估。
+
+\enlargethispage{3\baselineskip}
+\vspace{-24pt}
+\footnotesize
+\begin{thebibliography}{}
+\bibitem[Hu et al.(2022)]{hu} Edward Hu et al. 2022. LoRA: Low-rank adaptation of large language models. ICLR.
+\bibitem[Li et al.(2023)]{li} Junnan Li et al. 2023. BLIP-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. ICML.
+\bibitem[Sun et al.(2021)]{sun} Zijun Sun et al. 2021. ChineseBERT: Chinese pretraining enhanced by glyph and pinyin information. ACL-IJCNLP.
+\bibitem[Yang et al.(2025)]{yang} An Yang et al. 2025. Qwen3 technical report. arXiv:2505.09388.
+\end{thebibliography}
+\end{document}

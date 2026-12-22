@@ -1,0 +1,131 @@
+Can Prosody Help a Small Model Write Better Chinese?
+Enbo Zhang (Student ID: 2026013288)
+Zhixian Ma (Student ID: 2026011099)
+1 Research question
+People often hear a sentence in their heads as they write. This may help them notice an awkward pause,
+a string of similar sounds or a phrase that puts emphasis in the wrong place. Across generations, people
+have passed on forms they could produce, understand and reuse. In that sense, society has already
+done a first round of training through everyday language use. Our hypothesis is that this process has
+left useful patterns in the way speech is paced and grouped. Writing can carry traces of such patterns
+through word order, phrase lengths and punctuation. We treat this as a reason to test prosody, since
+language history alone cannot tell us which patterns make a sentence easier to read.
+Our main question is whether a small model can learn to write more natural Chinese with explicit
+guidance about how a passage might sound. A text-only model may learn some of the same patterns
+from enough examples. We ask whether direct guidance helps it learn them sooner. We will compare
+the same Qwen model trained on the same passages and number of text tokens. We will also test
+whether the guided model needs less text to reach a given level of quality.
+2 What earlier work tells us
+Spelling and sound. English uses alphabetic spelling. Frequent letter sequences that BPE keeps
+together can carry sound cues, as in night and light. BPE learns from frequency, and its splits can cut
+across syllable boundaries [2]. Chinese characters also carry some sound clues, for example through
+phonetic components, but ordinary written Chinese has no separate marks for lexical tone.
+This
+comparison motivates an explicit sound signal for Chinese. It makes no prediction about which language
+a model writes better.
+Character-level cues. ChineseBERT adds character shapes and pinyin during pretraining and reports
+gains on tasks such as reading comprehension [1]. We include pronunciation as a comparison and study
+a larger unit: a phrase has a rhythm, and a sentence can place pauses and stress in different locations
+even when the words stay the same. Sentence intonation also depends on which information the speaker
+wants to highlight. These cues may affect the choice and order of words the generator writes next.
+Speech and writing. Ready to Speak trains models to write for speech synthesis and evaluates their
+spoken output [3]. Our main test asks whether sound cues also improve the written text for readers
+who never hear it.
+3 What we have measured
+In our pilot, we compared 100 human essays by 11 authors with 100 model essays prompted with the
+same titles and target lengths. We measured 38 text features before any fine-tuning. Within essays,
+paragraph lengths varied more in human writing (mean coefficient of variation: 0.917 versus 0.287).
+Clauses of at least 16 syllables were also more common (7.6% versus 2.1%). A second model showed
+the same direction for 84% of feature differences. These results suggest that variation across a passage
+is worth testing. The human essays date from the 1920s–1940s, so period and editing conventions could
+explain part of the gap. The counts alone cannot tell us which passages readers prefer.
+4 Training plan
+We learned about Q-Former and GANs in class and practiced fine-tuning in our homework. These
+lessons inspired us to adapt an existing Qwen model with LoRA. We use learned queries from BLIP-2
+[4] to read the prefix and a GAN critic to give feedback on the rhythm of sampled passages.
+• Read the prefix. A few learned queries cross-attend to Qwen’s hidden states for the text written
+so far. The queries are shared, but what they read changes at each generation step.
+1
+
+• Learn prosody. Separate heads predict marked pauses and prominence at text positions. A
+stronger teacher model can mark likely pauses and stress. We will spot-check these labels against
+human judgments when available. Labels align to positions in the visible prefix; generation uses
+the model’s own query outputs.
+• Write the next token. The query outputs feed back into Qwen. The next-token loss trains the
+generator. In a second stage, we will train a critic to distinguish human from sampled rhythm
+features and use its score as a reward to update Qwen.
+Learned query vectors
+q1
+q2
+· · ·
+qm
+Qwen prefix states
+h1, . . . , ht
+Cross-attention
+Recomputed
+at each step
+Qwen decoder
+Predict token t + 1
+Q
+K, V
+z(t)
+1 , . . . , z(t)
+m
+PROSODY SUPERVISION
+Reference labels
+Teacher AI or human
+Prosody heads
+Predict pauses
+and stress
+Alignment loss
+Compare at
+text positions
+GAN TRAINING
+Human passages
+Sampled passages
+Shared extractor
+Rhythm features
+Prosody critic
+Real vs. generated
+Reward updates Qwen
+Figure 1: Learned queries guide next-token prediction. Pause and stress labels supervise the query
+outputs. In the GAN stage, a critic scores human and sampled passages in the same rhythm feature
+space, and its reward guides Qwen.
+5 How we will test the idea
+Main comparison. We will train two versions of the same Qwen model with the same query module,
+passages and text-token budget. One version learns from pause and stress labels. This comparison tests
+whether prosody supervision helps beyond the added query module. Ordinary fine-tuning and pinyin
+prediction will give two familiar points of comparison. We will test the GAN critic in a second stage
+and measure what it adds.
+What counts as success. Mandarin readers will compare unseen continuations without knowing how
+they were generated. Our main result is whether readers prefer the writing with prosody supervision
+while judging its meaning and consistency at least as good. We will also track held-out next-token loss
+during training to see whether the model learns faster from the same text. We will report the cost of
+any extra labels and training.
+Automatic evaluation. We will use MAUVE, a metric covered in class for open-ended generation,
+to compare sets of model continuations with held-out human text. A stronger language model will also
+compare anonymized pairs in randomized order for fluency, natural wording and fit with the prefix. We
+will report its agreement with the Mandarin readers.
+Possible applications. We can also test whether rhythm features help detect model-written text
+across genres. A separate extension could use a secret key to favor selected rhythm patterns and test
+whether this gives a detectable watermark [5].
+6 Work and resources
+Enbo Zhang will lead data preparation, label checks and reader evaluation.
+Zhixian Ma will lead model implementation, fine-tuning and training comparisons.
+2
+
+Both will review the outputs and write the report. We will start with a small Qwen model and a single
+course accelerator. A short run will help us set the training budget. We will run the main comparison
+first, then test what the critic adds.
+7 Use of AI
+We used AI mainly to find related work, assess how our idea differs from earlier studies, and discuss
+whether the proposed experiments fit the course resources.
+AI also helped revise the English and
+structure of this proposal and redraw the model figure.
+References
+[1] Sun et al. (2021). ChineseBERT: Chinese Pretraining Enhanced by Glyph and Pinyin Information. ACL.
+[2] Liao and Shi (2026). How Tokenization Limits Phonological Knowledge Representation in Language Models and How
+to Improve Them. ACL.
+[3] Thonet, Rozen and Besacier (2026). Ready to Speak: Aligning LLMs for TTS-Friendly Text Generation. EMNLP.
+[4] Li et al. (2023). BLIP-2: Bootstrapping Language-Image Pre-training. ICML.
+[5] Kirchenbauer et al. (2023). A Watermark for Large Language Models. ICML.
+3

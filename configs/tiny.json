@@ -1,0 +1,5 @@
+{
+  "dim": 32, "heads": 4, "encoder_depth": 1, "query_counts": [4, 2, 2],
+  "latent": 8, "rank": 4, "insert_layers": [1, 2],
+  "weights": {"plan": 0.25, "scales": 0.15, "style": 0.1, "latent_kl": 0.01, "retain": 0.2}
+}

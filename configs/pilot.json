@@ -1,0 +1,6 @@
+{
+  "dim": 128,
+  "heads": 4,
+  "encoder_depth": 2,
+  "query_counts": [16, 8, 4, 2, 2, 2, 2]
+}

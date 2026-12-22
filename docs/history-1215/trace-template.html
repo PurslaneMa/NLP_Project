@@ -1,0 +1,52 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>逐步读懂历史拼音</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.65 system-ui,"Microsoft Yahei";color:#173245;background:#eef2f6;margin:auto;max-width:1050px;padding:22px}
+h1{letter-spacing:-1px;line-height:1.3;margin:6px 0}h2{font-size:18px;margin:0 0 8px}small,footer{color:#50647c}section{padding:18px 22px;border-radius:16px;background:white;margin:14px 0}button,select{font:inherit;color:inherit;cursor:pointer;border:none;border-radius:7px;background:#edf3f8;padding:5px 10px;margin:3px}
+button:hover,button.on{background:#17394e;color:white}.past{background:#cef1e6}.future{color:#738499;background:#f4f6f8}b{color:#007667}.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.tag{font-size:12px;color:#127669;letter-spacing:2px;font-weight:bold}
+#sentence button{font-size:18px;padding:5px 8px;margin:2px}#sentence span{display:block;font:11px/1.7 monospace}#scales button{min-width:64px}#scales small{display:block;color:inherit}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tile{background:#f3f7fa;border-radius:12px;padding:12px}.tile strong{font-size:18px}
+#bars{display:flex;align-items:end;gap:4px;height:122px;margin:12px 0;width:100%;overflow:auto}#bars div{flex:1;min-width:49px;text-align:center;font-size:13px}i{display:block;border-radius:5px 5px 0 0;background:#39ab96;margin:3px auto;width:80%}
+@media(max-width:670px){body{padding:10px;font-size:14px}.cols{grid-template-columns:1fr}section{padding:14px}}
+</style>
+<div class="tag">QWEN3 · 1.7B BASE　 /　真实检查点　 /　SEED 42</div>
+<h1>生成下一个词时，拼音从哪里来？</h1>
+<small>点选任意文字，查看模型读到这里时能使用的信息。灰色是后文，仅供对照。每一步都沿用原句前缀。</small>
+<section><h2>①　读到哪一步了？</h2><div id="sentence"></div>
+<div class="row"><button onclick="move(-1)">← 上一步</button><button onclick="move(1)">下一步 →</button><span id="pos"></span></div></section>
+<section><h2>②　CNN 把相邻拼音合在一起</h2>
+<div id="scales"></div><div id="windowText"></div>
+<small>每个尺度每步产生一个向量。数字表示最多覆盖几个有效 token。标点跳过，历史不足时左侧补零。</small></section>
+<section><h2>③　Q 从这一尺度的历史里读什么？</h2>
+<div class="row">查询向量<select id="q"></select><span id="info"></span></div>
+<div id="bars"></div><div id="summary"></div>
+<small>柱子标的是窗口的结尾。Q 是训练学到的一组固定参数，柱高是这一次读取时的权重。加权汇总后得到随前缀变化的记忆。</small></section>
+<section><h2>④　Qwen 用这些记忆调整下一步预测</h2>
+<div class="row">查看<select id="layer"><option>14</option><option>21</option></select>层的尺度分配 <span id="mix"></span></div>
+<p id="target"></p><div class="cols" id="pred"></div>
+<small>各列是独立训练的模型。概率差包含所有参数变化，单个例子和注意力权重都不能证明因果贡献。</small></section>
+<footer>取自 14,000 句训练、3 轮的最佳验证检查点。此处只有拼音输入，未使用重音、停顿标签，也没有把 CNN 当前向量直接送到主干。拼音数字为声调。</footer>
+<script>
+const d=__DATA__,get=id=>document.getElementById(id),pct=x=>(100*x).toFixed(2)+'%',safe=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+let t=10,k=2,q=0;
+function move(i){t=Math.max(0,Math.min(d.parts.length-2,t+i));render()}
+function render(){
+const ids=d.parts.map((_,i)=>i).filter(i=>i<=t&&d.active[i]),on=d.active[t],
+span=i=>ids.filter(j=>j<=i).slice(-(2**k)).map(j=>d.parts[j]).join(' · ');
+get('sentence').innerHTML=d.parts.map((s,i)=>'<button '+(i===d.parts.length-1?'disabled':'')+' class="'+(i===t?'on':i<t?'past':'future')+'" onclick="t='+i+';render()">'+s+'<span>'+(i<=t?d.py[i]:'·')+'</span></button>').join('');
+get('pos').innerHTML='已读 '+(t+1)+' 个 token，其中 '+ids.length+' 个有发音。';
+get('scales').innerHTML=d.banks.map((b,i)=>'<button class="'+(i===k?'on':'')+'" onclick="k='+i+';q=0;render()">'+(2**i)+'<small>'+b.length+' 个 Q</small></button>').join('');
+get('windowText').innerHTML=on?'当前窗口　<b>'+span(t)+'</b>':'标点没有拼音，本步不更新 CNN 缓存。';
+get('q').innerHTML=d.banks[k].map((_,i)=>'<option value="'+i+'" '+(q===i?'selected':'')+'>Q '+(i+1)+'</option>').join('');
+let w=ids.map(i=>d.banks[k][q][i]),sum=w.reduce((a,b)=>a+b,0),mx=Math.max(...w),best=ids[w.indexOf(mx)];
+get('info').textContent=on?'读取 '+ids.length+' 个历史窗口，含当前窗口':'当前没有有效发音，跳过读取。';
+get('bars').style.display=on?'flex':'none';
+get('bars').innerHTML=w.map((v,i)=>'<div title="'+span(ids[i])+'">'+pct(v/sum)+'<i style="height:'+Math.round(v/mx*68)+'px"></i>'+d.parts[ids[i]]+'</div>').join('');
+get('summary').innerHTML=on?'权重最大的窗口　<b>'+span(best)+'</b>':'';
+let weights=d.layers[get('layer').value][t],j=weights.indexOf(Math.max(...weights));
+get('mix').innerHTML=on?'当前选中尺度 '+pct(weights[k])+'　最高为 '+(2**j)+' token 尺度 '+pct(weights[j]):'本步没有注入新的韵律信息。';
+get('target').innerHTML='原文接下来是「<b>'+d.parts[t+1]+'</b>」。下面是两个模型给它的概率，以及各自最可能的四个候选。';
+get('pred').innerHTML=['text','real'].map(m=>'<div class="tile"><strong>'+(m==='text'?'纯文字 LoRA':'历史拼音 + LoRA')+'　'+pct(d[m+'next'][t])+'</strong><br>'+d[m][t].map(([s,p])=>safe(JSON.stringify(s))+' '+pct(p)).join('　')+'</div>').join('');
+}
+get('q').onchange=e=>{q=+e.target.value;render()};get('layer').onchange=render;render();
+</script></html>
