@@ -51,8 +51,9 @@ rf_t=torch.tensor(rf_shapes,device='cuda',dtype=torch.long) if v>=3 else None
 decay=(torch.arange(8,device='cuda',dtype=torch.float32)*np.log(2.)) if v>=3 else None
 guarded=rf>8
 model=nn.ModuleDict({'tp':m,'qwen':lm})
-R=Path('runs/V2')
+R=Path('runs/V3')
 out=R/f'{arm}-{seed}'
+out.mkdir(parents=True,exist_ok=True)
 lm.use_checkpoint=False
 torch.manual_seed(seed+900)
 class Bridge(nn.Module):

@@ -96,7 +96,7 @@ def decode(tokens,mask,x,valid,positions):
   sem=bridge.semantic((res[0] if isinstance(res,tuple) else res).float())
   # Each active query sees all text tokens through its own position.
   keys=torch.arange(tokens.size(1),device='cuda')
-  blocked=keys[None,None,:]>positions[...,None]
+  blocked=(keys[None,None,:]>positions[...,None])|(~mask)[:,None,:]
   q=bank.flatten(1,2)
   block=blocked.repeat_interleave(bank.size(2),1).repeat_interleave(4,0)
   z=bridge.norm(bank+bridge.cross(q,sem,sem,attn_mask=block,need_weights=False)[0].view_as(bank))
