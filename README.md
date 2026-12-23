@@ -6,7 +6,7 @@
 
 > 说明：仓库同步的是当前研究稿与代码快照；V3 修正后的脚本在 `experiments/V3/`（语音分支只输入拼音/边界 embedding，边界编码已接入训练与生成回填，完整模型预训练从已有 E45 检查点热启动）。仓库不包含原始版权语料、模型权重和服务器凭据。
 
-## V3 实验结果（截至 2026-12-24 00:57，种子 42 为主）
+## V3 实验结果（截至 2026-12-24 02:25，种子 42 为主）
 
 所有 PPL 由测试集平均负对数似然 `exp(test_nll)` 计算；V3 结果使用修正后的语音分支（只输入拼音/边界 embedding），旧 V2/E6 数字不再使用。
 
@@ -36,10 +36,24 @@
 | text | 3.561976 | 35.2327 | 完成 |
 | rf32 | 3.561630 | 35.2205 | 完成 |
 | rf64 | — | — | 排队 |
-| rf128 | — | — | 运行中 |
+| rf128 | 3.561873 | 35.2291 | 完成 |
 
 - 原始曲线 JSONL：`results/curves/Pcurves_{变体}-42.jsonl`；整理后的长表（含 `train_window`、各次 `test_loss` 与 `PPL` 列）：`results/v3_pretrain_curves_seed42.csv`。
-- 后续微调曲线：每个 `Svar` 运行写 `runs/Svar/{变体}-42/curve.jsonl`（含每 100 步训练损失、每 1000 步固定集探针、9 次中间 `test_loss` 与最终 `test_nll`）。
+
+### 微调曲线（Svar，从 `Pcurves/full-42` 检查点出发，种子 42，每变体测试集评测 10 次）
+
+所有微调都在 `full-42` 预训练检查点上训练 2 个 epoch，与预训练曲线使用相同的 9 个中间 `test_loss` 评测位置加最终 `test_nll`：
+
+| 变体 | 最终 test_nll | 最终 PPL | 状态 |
+|---|---:|---:|---|
+| Sfull（stress 0.05 + 局部拼音 0.1） | 3.559967 | 35.1620 | 完成 |
+| Srand（随机 stress 0.05） | — | — | 运行中 |
+| Srf32（从 full 换 RF32 微调） | — | — | 排队 |
+| Srf64（从 full 换 RF64 微调） | — | — | 排队 |
+| Srf128（从 full 换 RF128 微调） | — | — | 排队 |
+| Sperm（从 perm 检查点微调） | — | — | 排队 |
+
+- 原始曲线 JSONL：`results/curves/Svar_{变体}-42.jsonl`；整理后的长表：`results/v3_svar_curves_seed42.csv`。每个 `Svar` 运行同时写 `runs/Svar/{变体}-42/curve.jsonl`（含每 100 步训练损失、每 1000 步固定集探针、9 次中间 `test_loss` 与最终 `test_nll`）。
 
 ### 组件消融与感受野（种子 42，从头训练，不使用 P 检查点）
 
