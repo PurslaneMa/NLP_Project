@@ -15,7 +15,7 @@
 | `experiments/E2/` | V1 长文本组件消融与数据预处理（`train.py`、`prepE2.py` 等） |
 | `experiments/E45/` | E4 动态槽探针与 E5 纯语音预训练脚本 |
 | `experiments/E6/` | V2 生成主实验脚本（E6 四组训练、生成、`after42.sh`） |
-| `experiments/V3/` | 修正后的语音分支/边界 embedding 版本：完整模型预训练 `pretrain_full_v3.py`、从预训练检查点微调 `train_from_full_v3.py`、带预测边界回填的生成 `generate_v3.py`、带前缀边界预测的 few-shot 复测 `gen_e6_retest_v3.py` |
+| `experiments/V3/` | 修正后的语音分支/边界 embedding 版本：完整模型预训练 `pretrain_full_v3.py`、从预训练检查点微调 `train_from_full_v3.py`、重音辅助头 `train_from_full_v3_stress.py`、组件消融与 RF 训练 `train_ablation_v3.py`、带预测边界回填的生成 `generate_v3.py`、带前缀边界预测的 few-shot 复测 `gen_e6_retest_v3.py`、探针复测 `retest_probe_v3.py` |
 | `experiments/V2/` | V2 组件消融、大感受野门控/尺度先验与探针脚本 |
 | `experiments/eval/` | Skywork 奖励评分 `score_gen42.py`、MAUVE `mauve_gen42.py`、译文/原文 OOD 困惑度 `eval_ood_e2.py` |
 | `results/` | seed 42 生成统计、Skywork 奖励评分、MAUVE 结果与 OOD 对照 JSON |
