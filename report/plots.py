@@ -52,6 +52,9 @@ def fig_layers():
     p = [93.73, 93.78, 92.84, 87.6, 85.33, 83.9, 80.39, 77.86, 74.91, 72.7, 70.4, 68.93, 66.79,
          65.71, 64.21, 63.78, 62.84, 62.19, 63.05, 65.92, 69.1, 69.97, 67.96, 66.59, 63.11, 61.78,
          58.77, 51.56, 48.13, 60.04]
+    q = [88.12, 85.30, 83.42, 74.27, 70.01, 66.99, 62.19, 56.88, 53.04, 49.72, 47.28, 44.65, 42.17,
+         40.75, 39.17, 38.54, 37.87, 37.52, 39.16, 44.22, 51.09, 53.93, 52.77, 50.02, 47.49, 44.95,
+         42.69, 39.27, 39.16, 49.63]
     g = [32.14, 44.63, 50.77, 53.97, 54.97, 55.84, 58.36, 60.09, 61.22, 61.57, 61.82, 62.58, 61.7,
          60.91, 63.15, 63.05, 63.01, 63.49, 61.23, 61.35, 58.7, 60.01, 59.31, 59.4, 59.33, 58.34,
          59.49, 59.07, 60.37, 63.85]
@@ -65,6 +68,10 @@ def fig_layers():
     ]:
         ax.plot(range(30), y, color=col, lw=1.5, zorder=2)
         ax.scatter(range(30), y, s=9, color=col, zorder=3)
+        if ax is a:
+            ax.plot(range(30), q, color=TEAL, lw=1.35, ls=(0, (4, 2)), zorder=2)
+            ax.scatter(range(30), q, s=6, color=TEAL, zorder=3)
+            ax.text(15.2, 32.8, "置换拼音", color=TEAL, fontsize=7.4)
         ax.axhline(ref, color=PURPLE, lw=1.1, ls=(0, (5, 3)), zorder=1)
         ax.text(29.6, ref + 1.2, reflab, ha="right", va="bottom", fontsize=7.4, color=PURPLE)
         ax.scatter([sel], [y[sel]], s=54, color=col, edgecolor="white", lw=1.3, zorder=5)
@@ -72,7 +79,7 @@ def fig_layers():
         ax.set_xlim(-1.3, 30.3)
 
     panel(a, "(a)", "逐层完整拼音准确率 (%)")
-    a.set_ylim(40, 105)
+    a.set_ylim(30, 105)
     a.set_yticks([40, 60, 80, 100])
     a.annotate("第 1 层 93.78", xy=(1, 93.78), xytext=(6.2, 97.2), fontsize=7.6, color=BLUE,
                arrowprops=dict(arrowstyle="-", color=BLUE, lw=0.7, shrinkB=3))

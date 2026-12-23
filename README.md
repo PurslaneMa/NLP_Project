@@ -4,7 +4,7 @@
 
 本研究以 Qwen3-1.7B-Base 为底座，检查显式拼音与韵律边界信息能否改善中文续写。报告先在冻结模型上做逐层线性探针与直接提问，测量模型原本拥有多少读音/边界知识；再在文本主干之外加入一条只读历史的语音分支（多尺度因果卷积、可学习查询记忆、第 7 层语义融合、第 14/21 层及 LM Head 前读取），并用困惑度、探针、Skywork 奖励、Distinct-2、重复四元组与 MAUVE 评测其效果。
 
-> 说明：报告仍在更新中，表 3 的 V2 消融/感受野结果、表 4 的部分 seed 43 结果和 §4.4 的最终模型复测仍以红色占位标注。仓库不包含原始版权语料、模型权重和服务器凭据。
+> 说明：仓库同步的是当前研究稿与代码快照；V3 修正后的脚本在 `experiments/V3/`（语音分支只输入拼音/边界 embedding，边界编码已接入训练与生成回填，完整模型预训练从已有 E45 检查点热启动）。仓库不包含原始版权语料、模型权重和服务器凭据。
 
 ## 目录
 
@@ -15,6 +15,7 @@
 | `experiments/E2/` | V1 长文本组件消融与数据预处理（`train.py`、`prepE2.py` 等） |
 | `experiments/E45/` | E4 动态槽探针与 E5 纯语音预训练脚本 |
 | `experiments/E6/` | V2 生成主实验脚本（E6 四组训练、生成、`after42.sh`） |
+| `experiments/V3/` | 修正后的语音分支/边界 embedding 版本：完整模型预训练 `pretrain_full_v3.py`、从预训练检查点微调 `train_from_full_v3.py`、带预测边界回填的生成 `generate_v3.py`、带前缀边界预测的 few-shot 复测 `gen_e6_retest_v3.py` |
 | `experiments/V2/` | V2 组件消融、大感受野门控/尺度先验与探针脚本 |
 | `experiments/eval/` | Skywork 奖励评分 `score_gen42.py`、MAUVE `mauve_gen42.py`、译文/原文 OOD 困惑度 `eval_ood_e2.py` |
 | `results/` | seed 42 生成统计、Skywork 奖励评分、MAUVE 结果与 OOD 对照 JSON |
