@@ -109,15 +109,16 @@ def generate(prompts, cap=6, max_batch=32):
                 for i, part in enumerate(hist[j]):
                     x[j, i, :len(part)] = part
             return [torch.as_tensor(v, device='cuda') for v in (x, valid, p)]
-        # Prefix pass: parse pinyin already in x; predict boundaries and wire them into prompt history.
-        x, valid, p = build_args()
-        _, _, z = decode(tokens, mask, x, valid, p)
-        bl = bridge.bnd(z.mean(2)).argmax(-1)
-        for j, row in enumerate(hist):
-            for i in range(1, len(row)):
-                b = int(bl[j, i - 1].item())
-                for part in row[i]:
-                    part[3] = b
+        # Prefix passes: parse pinyin already in x; predict boundaries and wire them into prompt history.
+        for _pass in range(2):
+            x, valid, p = build_args()
+            _, _, z = decode(tokens, mask, x, valid, p)
+            bl = bridge.bnd(z.mean(2)).argmax(-1)
+            for j, row in enumerate(hist):
+                for i in range(1, len(row)):
+                    b = int(bl[j, i - 1].item())
+                    for part in row[i]:
+                        part[3] = b
         for step in range(cap):
             x, valid, p = build_args()
             hh, local, z = decode(tokens, mask, x, valid, p)

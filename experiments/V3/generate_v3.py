@@ -57,18 +57,18 @@ def generate(ix):
         a = np.array([c for part in hist[j] for c in part])[:, [0, 1, 2, 4, 5]]
         assert np.array_equal(a, ph[off[start]:off[end]][:, [0, 1, 2, 4, 5]])
     tokens = torch.tensor(prompt, device='cuda', dtype=torch.long)
-    # First pass over prompt with missing boundary (5), then wire predicted boundaries into history.
-    mx = max(1, max(map(len, hist)))
-    width = max([1] + [len(g) for row in hist for g in row])
-    args, valid = build_args(hist, posns, tokens, mx, width)
-    _, _, z = decode(*args)
-    bl = bridge.bnd(z.mean(2)).argmax(-1)  # (n, mx): boundary after each active token
-    for j, row in enumerate(hist):
-        for i in range(1, len(row)):
-            b = int(bl[j, i - 1].item())
-            for part in row[i]:
-                part[3] = b
-    pending = [int(bl[j, len(hist[j]) - 1].item()) if len(hist[j]) else 5 for j in range(n)]
+    # Prefix passes: predict boundaries and wire each previous token's boundary into the next token input.
+    for _pass in range(2):
+        mx = max(1, max(map(len, hist)))
+        width = max([1] + [len(g) for row in hist for g in row])
+        args, valid = build_args(hist, posns, tokens, mx, width)
+        _, _, z = decode(*args)
+        bl = bridge.bnd(z.mean(2)).argmax(-1)  # (n, mx): boundary after each active token
+        for j, row in enumerate(hist):
+            for i in range(1, len(row)):
+                b = int(bl[j, i - 1].item())
+                for part in row[i]:
+                    part[3] = b
     finished = set()
     for step in range(3 if check else 128):
         mx = max(1, max(map(len, hist)))
@@ -81,14 +81,15 @@ def generate(ix):
             del bridge.head
             torch.testing.assert_close(h, decode(*args)[0][:, -1])
             bridge.head = head
-        bpred = bridge.bnd(z.mean(2))[:, -1].argmax(-1)
+        bl = bridge.bnd(z.mean(2)).argmax(-1)
+        bpred = [int(bl[j, len(hist[j]) - 1].item()) if len(hist[j]) else 5 for j in range(n)]
         nxt = lm.lm.lm_head(h).argmax(-1)
         for j, tid in enumerate(nxt.tolist()):
             if tid in stop:
                 finished.add(j)
             if j not in finished:
                 y[j].append(tid)
-                push(j, tid, 128 + step, int(bpred[j].item()))
+                push(j, tid, 128 + step, bpred[j])
         tokens = torch.cat([tokens, nxt[:, None]], 1)
         if len(finished) == n:
             break
