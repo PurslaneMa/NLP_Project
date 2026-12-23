@@ -10,6 +10,8 @@
 
 所有 PPL 由测试集平均负对数似然 `exp(test_nll)` 计算；V3 结果使用修正后的语音分支（只输入拼音/边界 embedding），旧 V2/E6 数字不再使用。
 
+> **画图提示**：绘图可以直接用 PPL 作纵轴，`PPL = exp(test_nll)`；预训练曲线中间的每次 `test_loss` 也按 `exp(test_loss)` 换算成测试 PPL。`test_loss` / `test_nll` 与 PPL 是同一组数的两种尺度，原始 `test_nll` 会保留在 CSV 中。不要把 `train_window` 换算成 PPL——它包含 KL 与辅助头损失，不是纯语言模型 NLL。
+
 ### 完整模型 P / F / S
 
 | 实验 | test_nll 种子42 | PPL 种子42 | test_nll 种子43 | PPL 种子43 | 两seed平均 PPL |
