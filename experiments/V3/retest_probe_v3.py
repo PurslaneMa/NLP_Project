@@ -7,6 +7,8 @@ import torch.nn.functional as F
 arm = sys.argv[1]
 seed = int(sys.argv[2])
 mode = sys.argv[3]
+orig_arm = arm
+tag = f'{arm}-{seed}'
 SMOKE = '--smoke' in sys.argv
 EPOCHS = 1 if SMOKE else 10
 sys.argv = [sys.argv[0], arm, str(seed)]
@@ -18,7 +20,7 @@ from prosody.phonetics import BYTE
 exec(Path('runs/E2/prepE2.py').read_text().split("D=Path")[0])
 charid = {int(c): i + 2 for i, c in enumerate(vocab)}
 
-wt = torch.load(Path('runs/E6') / f'{arm}-{seed}' / 'best.pt', map_location='cpu', weights_only=True)['weights']
+wt = torch.load(Path('runs/E6') / tag / 'best.pt', map_location='cpu', weights_only=True)['weights']
 model.load_state_dict(wt, strict=False)
 model.eval()
 for p in model.parameters():
@@ -121,8 +123,8 @@ def extract(kind):
     order = sorted(range(c), key=lambda j: len(rows[j][0]))
     H = torch.empty((c, 2048), dtype=torch.bfloat16, device='cuda')
     with torch.no_grad():
-        for j in range(0, c, 128):
-            ix = order[j:j + 128]
+        for j in range(0, c, 32):
+            ix = order[j:j + 32]
             tokens, mask, x, valid, posns = build_inputs([rows[i][0] for i in ix])
             h = decode(tokens, mask, x, valid, posns)[0]
             H[ix] = h[torch.arange(len(ix), device='cuda'), torch.tensor([len(tok_seqs[rows[i][0]]) for i in ix], device='cuda') - 1].to(torch.bfloat16)
@@ -139,6 +141,8 @@ def token_rows(s):
     return ids, hist, posns
 
 H, y, rows, ends, flags, ids = extract(mode)
+model.cpu()
+torch.cuda.empty_cache()
 a, b, c = ends
 D = Path('runs/E6')
 rng = np.random.default_rng(seed)
@@ -185,7 +189,7 @@ if mode == 'pinyin':
         acc = evaluate(bw, bb)
         res.append(dict(seed=ps, best_epoch=be, dev=best, test_phone=acc))
         print('pinyin probe seed', ps, 'test', acc, flush=True)
-    out = dict(kind='pinyin', arm=arm, seed=seed, c=c, test_n=len(test), seeds=res,
+    out = dict(kind='pinyin', arm=orig_arm, seed=seed, c=c, test_n=len(test), seeds=res,
                test_phone=float(np.mean([r['test_phone'] for r in res])))
 else:
     sizes = [26, 45, 6, 5]
@@ -231,9 +235,9 @@ else:
         f1 = evaluate(bw, bb)
         res.append(dict(seed=ps, best_epoch=be, dev=best, test_gap=f1))
         print('boundary probe seed', ps, 'test gap f1', f1, flush=True)
-    out = dict(kind='boundary', arm=arm, seed=seed, c=c, test_n=len(gold), seeds=res,
+    out = dict(kind='boundary', arm=orig_arm, seed=seed, c=c, test_n=len(gold), seeds=res,
                test_gap=float(np.mean([r['test_gap'] for r in res])))
 
-p = D / f'retest_{mode}_{arm}-{seed}.json'
+p = D / f'retest_{mode}_{tag}.json'
 p.write_text(json.dumps(out, indent=2))
 print('DONE', out, flush=True)

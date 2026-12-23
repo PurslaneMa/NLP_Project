@@ -1,0 +1,16 @@
+experiment,seed,test_nll,ppl,status,note
+P,42,3.5612533389931857,35.2073,done,full-model pretrain
+F0,42,3.559642731317199,35.1506,done,no local pinyin
+F1,42,3.5594039827290147,35.1422,done,local pinyin 0.1
+S,42,3.5597679468664793,35.1550,done,F1 + stress 0.05
+A8,42,3.5616165090315413,35.2201,done,pinyin local read
+B8,42,3.5612292903484684,35.2064,done,pinyin + conv local read
+C8,42,3.559265203759222,35.1374,done,full branch no boundary
+D8,42,3.5600778405028994,35.1660,done,full branch + boundary
+E8,42,3.5601361189738356,35.1680,done,permuted pinyin + boundary
+D32,42,,,invalid,Kaggle fp16 run diverged (test_nll 4.27); rerun queued
+D64,42,,,invalid,Kaggle fp16 run diverged (test_nll 4.28); rerun queued
+D128,42,3.5596284809679086,35.1501,done,server bf16
+F0,43,3.555314081022055,34.9988,done,no local pinyin
+F1,43,3.5567657376279924,35.0497,done,local pinyin 0.1
+S,43,3.557772657658794,35.0850,done,F1 + stress 0.05
