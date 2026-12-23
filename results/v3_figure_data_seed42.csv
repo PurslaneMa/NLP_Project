@@ -1,4 +1,5 @@
 experiment,seed,test_nll,ppl,status,note
+N8,42,3.5620204174872674,35.2343,done,pure text LoRA baseline
 P,42,3.5612533389931857,35.2073,done,full-model pretrain
 F0,42,3.559642731317199,35.1506,done,no local pinyin
 F1,42,3.5594039827290147,35.1422,done,local pinyin 0.1
