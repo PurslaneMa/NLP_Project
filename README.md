@@ -6,7 +6,7 @@
 
 > 说明：仓库同步的是当前研究稿与代码快照；V3 修正后的脚本在 `experiments/V3/`（语音分支只输入拼音/边界 embedding，边界编码已接入训练与生成回填，完整模型预训练从已有 E45 检查点热启动）。仓库不包含原始版权语料、模型权重和服务器凭据。
 
-## V3 实验结果（截至 2026-12-24 02:25，种子 42 为主）
+## V3 实验结果（截至 2026-12-24 03:10，种子 42 为主）
 
 所有 PPL 由测试集平均负对数似然 `exp(test_nll)` 计算；V3 结果使用修正后的语音分支（只输入拼音/边界 embedding），旧 V2/E6 数字不再使用。
 
@@ -54,6 +54,15 @@
 | Sperm（从 perm 检查点微调） | — | — | 排队 |
 
 - 原始曲线 JSONL：`results/curves/Svar_{变体}-42.jsonl`；整理后的长表：`results/v3_svar_curves_seed42.csv`。每个 `Svar` 运行同时写 `runs/Svar/{变体}-42/curve.jsonl`（含每 100 步训练损失、每 1000 步固定集探针、9 次中间 `test_loss` 与最终 `test_nll`）。
+
+### 生成质量（Sfull 与 full 基线，同一 505 条测试前缀，贪心最多 128 词元）
+
+| 模型 | Skywork 奖励均值 | 95% CI | distinct-2 | 重复四元组 rep-4 |
+|---|---:|---|---:|---:|
+| Sfull（stress 微调） | -7.5842 | [-7.8623, -7.2990] | 0.2575 | 0.5587 |
+| full（预训练基线） | -7.7151 | [-7.9826, -7.4440] | 0.2564 | 0.5597 |
+
+配对差 Sfull − full：奖励 +0.1309（95% CI [-0.1448, 0.4147]，wins/ties/losses = 249/33/223，区间跨 0）；两模型均生成到 128 词元上限（mean_len = 128.0）。原始统计见 `results/generation_Sfull-42.json`、`results/generation_full-42.json`，续写见 `results/curves/{Sfull,full}-42.continuations.jsonl`；MAUVE 未运行（老服务器环境缺 `mauve` 模块）。
 
 ### 组件消融与感受野（种子 42，从头训练，不使用 P 检查点）
 
