@@ -1,0 +1,11 @@
+seed,cell,pinyin,boundary,test_nll,ppl
+42,full,yes,yes,3.561439445,35.2138
+42,nopy,no,yes,3.559512956,35.1461
+42,nobnd,yes,no,3.560512551,35.1812
+42,nopy_nobnd,no,no,3.559468046,35.1445
+43,full,yes,yes,3.56007226,35.1657
+43,nopy,no,yes,3.559084411,35.1310
+43,nobnd,yes,no,3.559136153,35.1328
+43,nopy_nobnd,no,no,3.559886471,35.1592
+42,interaction_contrast,-,-,0.0008819835021,0.0310
+43,interaction_contrast,-,-,0.001738166337,0.0611
