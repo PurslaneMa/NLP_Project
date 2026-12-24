@@ -10,7 +10,7 @@ C8,42,3.559265203759222,35.1374,done,full branch no boundary
 D8,42,3.5600778405028994,35.1660,done,full branch + boundary
 E8,42,3.5601361189738356,35.1680,done,permuted pinyin + boundary
 D32,42,3.5599449351282404,35.1613,done,server bf16 valid rerun
-D64,42,,,invalid,Kaggle fp16 run diverged (test_nll 4.28); rerun queued
+D64,42,3.5599098366085844,35.1600,done,server bf16 valid rerun
 D128,42,3.5596284809679086,35.1501,done,server bf16
 F0,43,3.555314081022055,34.9988,done,no local pinyin
 F1,43,3.5567657376279924,35.0497,done,local pinyin 0.1
