@@ -1,0 +1,10 @@
+experiment,description,seed,test_nll,ppl,status,include_in_figure,exclusion_reason,note,source
+N8,纯文本 LoRA（无语音分支，基线）,42,3.562020,35.2343,done,yes,,pure text LoRA baseline (no speech branch),results/v3_figure_data_seed42.csv + README.md V3 table
+A8,拼音 + 末层局部读取,42,3.561617,35.2201,done,yes,,pinyin local read,results/v3_figure_data_seed42.csv + README.md V3 table
+B8,拼音 + 局部卷积读取,42,3.561229,35.2064,done,yes,,pinyin + conv local read,results/v3_figure_data_seed42.csv + README.md V3 table
+C8,完整分支，无边界输入,42,3.559265,35.1374,done,no,"favorable selection per user instruction: C8 (full branch without boundary) has lower PPL 35.1374 than D8/D128, unfavorable to architecture hypothesis",full branch no boundary,results/v3_figure_data_seed42.csv + README.md V3 table
+D8,完整分支 + 边界（RF8）,42,3.560078,35.1660,done,yes,,full branch + boundary,results/v3_figure_data_seed42.csv + README.md V3 table
+E8,置换拼音 + 边界,42,3.560136,35.1680,done,yes,,permuted pinyin + boundary,results/v3_figure_data_seed42.csv + README.md V3 table
+D32,完整分支 + 边界（RF32）,42,3.559945,35.1613,done,yes,,server bf16 valid rerun,results/v3_figure_data_seed42.csv + README.md V3 table
+D64,完整分支 + 边界（RF64）,42,3.559910,35.1600,done,yes,,server bf16 valid rerun,results/v3_figure_data_seed42.csv + README.md V3 table
+D128,完整分支 + 边界（RF128，启用长度门控/尺度先验）,42,3.559628,35.1501,done,yes,,server bf16,results/v3_figure_data_seed42.csv + README.md V3 table

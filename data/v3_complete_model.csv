@@ -1,0 +1,9 @@
+experiment,description,seed,test_nll,ppl,status,source
+P,完整预训练,42,3.561253,35.2073,done,results/v3_figure_data_seed42.csv + README.md V3 table
+P,完整预训练,43,3.560294,35.1735,done,README.md V3 table (P seed 43 not in seed-42 CSV)
+F0,无局部拼音,42,3.559643,35.1506,done,results/v3_figure_data_seed42.csv + README.md V3 table
+F0,无局部拼音,43,3.555314,34.9988,done,results/v3_figure_data_seed42.csv + README.md V3 table
+F1,局部拼音 0.1,42,3.559404,35.1422,done,results/v3_figure_data_seed42.csv + README.md V3 table
+F1,局部拼音 0.1,43,3.556766,35.0497,done,results/v3_figure_data_seed42.csv + README.md V3 table
+S,F1 + stress 0.05,42,3.559768,35.1550,done,results/v3_figure_data_seed42.csv + README.md V3 table
+S,F1 + stress 0.05,43,3.557773,35.0850,done,results/v3_figure_data_seed42.csv + README.md V3 table

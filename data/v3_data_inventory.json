@@ -1,0 +1,18 @@
+{
+  "updated": "2026-12-24",
+  "audit_rule": "提交材料只包含 V3 修正后结构的最终结果；旧 V2/E6/V1/History 结果不再使用，已在 submit/results 中移除。D32/D64 的 Kaggle fp16 发散结果作废，已用服务器 bf16 有效重跑结果替换。",
+  "pretrain_curves": "results/curves/Pcurves_{variant}-{42,43}.jsonl；11 个变体（full/perm/nobnd/nopy/nopy_nobnd/text/rf32/rf64/rf128/randbnd/bndw），每变体 9 个中间 test_loss + 最终 test_nll；汇总见 results/v3_pretrain_curves_seed42.csv 与 seed43.csv",
+  "svar_curves": "results/curves/Svar_{variant}-42.jsonl；Sfull/Srand/Srf32/Srf64/Srf128/Sperm/Snobnd，同口径 10 次测试评测；汇总见 results/v3_svar_curves_seed42.csv",
+  "interaction_2x2": "results/v3_interaction_2x2_seed42_43.csv 与 data/v3_py_bnd_2x2.csv；seed42/43 四格 + interaction_contrast",
+  "ablation": "results/v3_figure_data_seed42.csv；N8/A8/B8/C8/D8/E8/D32/D64/D128（seed42），种子43消融 A8/B8/C8/D8/E8 见 results/curves/V3_*_43 与 data/v3_ablation_all.csv",
+  "generation": "results/generation_{Qwen,full,Sfull,F0,F1}-42.json、results/curves/{Qwen,full,Sfull,F0,F1}-42.continuations.jsonl；Skywork 奖励 score_qwen_reward.json / score_sfull_full_reward.json / score_f0f1_reward.json；MAUVE score_qwen_mauve.json / score_sfull_full_mauve.json / score_f0f1_mauve.json",
+  "boundary_source_eval": "results/eval_bnd_source_{full-42,full-43,Sfull-42}.json：标注边界 gold / 自预测边界 pred / 全 5 常数 const5",
+  "probes": "data/v3_frozen_probes.csv（冻结 Qwen 逐层）；results/retest_pinyin_F1-42.json、retest_boundary_F1-42.json（训练后 F1-42 最终隐状态）；results/retest_gen_F1-42.json（few-shot 直接提问复测）",
+  "deprecated_removed": [
+    "results/generation_A/B/C/D-42.json",
+    "results/score42_reward.json",
+    "results/score42_mauve.json",
+    "results/ood22/",
+    "data/v3_py_bnd_2x2_seed43_partial.csv"
+  ]
+}

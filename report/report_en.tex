@@ -1,0 +1,318 @@
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{etoolbox}
+\makeatletter
+\AtBeginDocument{\patchcmd{\maketitle}{\twocolumn[\@maketitle]}{\@maketitle}{}{\errmessage{Title patch failed}}}
+\makeatother
+\usepackage{fontspec}
+\IfFontExistsTF{SimSun}{\usepackage[UTF8,scheme=plain,fontset=windows]{ctex}}{\usepackage[UTF8,scheme=plain,fontset=fandol]{ctex}}
+\usepackage{booktabs,amsmath,amssymb,graphicx,xcolor}
+\definecolor{ink}{HTML}{54378B}
+\hypersetup{colorlinks=true,urlcolor=ink,citecolor=ink,linkcolor=ink}
+\newcommand{\lead}[1]{\par\smallskip\noindent{\bfseries\color{ink}#1}\quad}
+\renewcommand{\arraystretch}{0.90}
+\renewcommand{\abstractname}{Abstract}
+\renewcommand{\refname}{References}
+\setlength{\parindent}{0pt}
+\raggedbottom
+\addtolength{\textwidth}{22pt}\addtolength{\oddsidemargin}{-11pt}
+\addtolength{\textheight}{42pt}\addtolength{\topmargin}{-17pt}
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{4}
+\setcounter{totalnumber}{6}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\normalsize}{\fontsize{10pt}{11.2pt}\selectfont
+\abovedisplayskip=4pt\belowdisplayskip=4pt\abovedisplayshortskip=3pt\belowdisplayshortskip=3pt}
+\renewcommand{\small}{\fontsize{9.5pt}{11.6pt}\selectfont}
+\setlength{\titlebox}{3.4cm}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{0pt}{-8pt}{3pt}{\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{-5pt}{2pt}{\normalsize\bfseries}}
+\makeatother\setlength{\tabcolsep}{14pt}
+\captionsetup[figure]{name=Figure,labelsep=quad,font=small,labelfont=bf,skip=2pt}
+\makeatletter
+\renewcommand\refname{References}
+\makeatother
+\newcommand{\plotfig}[3]{\par\smallskip\noindent\begin{minipage}{\linewidth}\centering\includegraphics[width=#1\linewidth]{#2.pdf}\captionof{figure}{#3}\label{#2}\end{minipage}\par\smallskip}
+\setlength{\parskip}{3pt plus 1pt minus 2pt}
+\title{Can Explicit Phonological Cues Improve Chinese Writing?\\Multiscale Phonological Memory for Autoregressive Models}
+\author{Zhixian Ma \\ 2026011099 \And Enbo Zhang \\ 2026013288}
+\begin{document}\onecolumn\normalsize
+\maketitle
+\begin{abstract}
+Can pronunciation and prosody improve Chinese text generation? We fine-tune Qwen3-1.7B-Base with a multiscale memory that encodes the phonology of the text generated so far. \textbf{Test perplexity falls slightly, suggesting that phonological cues may help small language models generate Chinese.}
+\end{abstract}
+\section{Resources and Contributions}
+\subsection{Use of AI}
+As first-year undergraduates with limited programming experience, we designed the framework and used AI to write most of the code, including the model and evaluation scripts, under our direction or review. AI also collected most experimental data and produced most figures and tables. Finally, AI helped us to translate Chinese report into standard English one.
+\subsection{Author contributions}
+Zhixian Ma (马知贤) designed the architecture and experiments and wrote the report. Enbo Zhang (张恩博) led data collection, annotation and figure preparation.
+\subsection{PI support}
+We used university-provided computing resources on 并行智算云 and AutoDL, along with AI models from 并行智算云. We thank the teaching assistants for their guidance.
+
+\section{Research Question}
+Writers often reread a sentence silently and rephrase it if it sounds awkward. Pauses, contrastive stress and phrase length can all shape meaning. Over centuries, expressions that are hard to pronounce may fall out of use.
+
+In English, the spelling shared by \emph{night} and \emph{light} signals a rhyme. Chinese phonetic components give less reliable clues. Qwen's byte-pair encoding (BPE) merges frequent byte sequences. For example, 吉祥 often forms a single token. Its ID tells us neither that the syllables are jí and xiáng nor that 祥 and 翔 sound alike.
+
+Can a model already trained on extensive Chinese text predict the original text more accurately if we add a phonological branch that sees only the prefix?
+
+\section{Related Work}
+ChineseBERT incorporates glyphs and pinyin into character representations during pretraining \citep{sun}. PmBERT jointly reconstructs characters and pinyin to correct errors involving similar sounds \citep{wang23pinyin}. G2pM uses a bidirectional LSTM to disambiguate polyphonic characters in context \citep{g2pm}. We use phonological features both as prediction targets and as context for autoregressive generation.
+
+\lead{Three types of information.}We decompose each pinyin syllable into an initial, a final and a tone (four lexical tones plus the neutral tone). Stress marks syllable prominence and can reflect focus or structure. In 我不知道他去了哪里, stressing 他 or 哪里 changes the focus.
+
+Prosodic boundaries mark the largest unit ending at each character. Consider this annotated sentence.
+\par
+\smallskip\centerline{于一九八七年\textcolor{ink}{\#3}，“魔法\textcolor{ink}{\#1}小帽\textcolor{ink}{\#2}”便就此\textcolor{ink}{\#1}诞生\textcolor{ink}{\#4}。}\smallskip
+\par
+No boundary follows 魔. The mark \#1 after 法 closes the prosodic word 魔法, which combines with 小帽 to form the prosodic phrase ending at \#2. The pitch contour of 于一九八七年 ends at the intonational phrase boundary \#3. The sentence ends at \#4. These marks describe one possible reading. Lengthening or a pitch change can signal a boundary without a pause.
+
+\section{What Does Qwen Already Know?}
+We froze Qwen3-1.7B-Base and trained a linear probe at each layer. For each target character we retokenized the prefix ending there and used the last token's 2,048-dimensional state to predict pronunciation or a boundary. Linear probes limit how much the classifier itself can learn. We also prompted Qwen with marked sentences and zero or two examples to test whether it could report this knowledge directly.
+
+We used the Chinese prosody file from the TTS Frontend Dataset (20,000 training, 1,000 development and 2,970 test sentences, Appendix B). Our baselines assign each character its most frequent training pronunciation or predict a boundary before punctuation.
+\clearpage
+\plotfig{.88}{probe_knowledge}{Layerwise probes and direct prompts for frozen Qwen and the fine-tuned model.}
+\subsection{Pinyin}
+A syllable counts as correct only if all three components match (for 马, m, a and tone 3). We scored 71,397 character positions. Direct prompting used a fixed subset of 500 sentences.
+\begin{center}\small
+\begin{tabular}{llr}\toprule
+Method & Available context & Accuracy (\%)\\\midrule
+Most frequent pronunciation & Character alone & 99.38\\
+Linear probe & Prefix through target & 93.78\\
+Zero-shot prompt & Full sentence and prompt & 0.12\\
+Two-shot prompt & Same plus two examples & 25.05\\\bottomrule
+\end{tabular}
+\captionof{table}{Exact syllable accuracy on Chinese characters.}
+\end{center}
+The lookup baseline beat the best probe (layer 1) by 5.60 percentage points and reached 99.01\% even on dictionary-listed polyphonic characters. \textbf{Accuracy declined with depth (Figure~\ref{probe_knowledge}a), suggesting that pronunciation becomes less accessible to a linear classifier.}
+
+Could the probe learn an arbitrary code just as easily? We randomly reassigned each possible reading of each character to another syllable. \textbf{Accuracy on this \emph{permuted pinyin} control was lower at every layer, suggesting that Qwen encodes genuine phonological regularities.} Direct prompting recovered only 15 of 12,029 syllables with no examples and 3,013 with two.
+
+\subsection{Prosodic boundaries}
+We count levels 2--4 as positive and exclude sentence-final characters. Only about one position in eight is positive. Always predicting no boundary yields 87.6\% accuracy but zero recall, so we report F1, the harmonic mean of precision and recall.
+\begin{center}\small
+\begin{tabular}{llr}\toprule
+Method & Available context & F1 (\%)\\\midrule
+Punctuation rule & Next character & 70.05\\
+Linear probe & Prefix through target & 50.77\\
+Zero-shot prompt & Full sentence and prompt & 19.96\\
+Two-shot prompt & Same plus two examples & 7.60\\\bottomrule
+\end{tabular}
+\captionof{table}{Detection of prosodic boundaries at level 2 or higher.}
+\end{center}
+The punctuation rule benefits from looking ahead. Probe F1 fell from 50.77 to 38.20 when we excluded positions adjacent to punctuation. In direct prompting, Qwen labeled each marked gap 0 or 1. With two examples it predicted only 218 positives in 11,831 gaps, of which 62 were correct.
+
+\textbf{Boundary F1 generally rose with depth. We suspect that phrasing depends strongly on meaning.} The probe recovered pronunciation well but trailed the punctuation rule on boundaries. \textbf{Recovering this information from hidden states does not tell us whether Qwen uses it during generation.}
+
+\section{Multiscale Phonological Memory}
+We add a causal branch to Qwen that summarizes pronunciation and prosody at several scales. The branch receives pinyin and boundary embeddings without character IDs. It reads semantics at layer 7 and supplies memory to layers 14 and 21 and the language modeling (LM) head. A supervised boundary head feeds predictions to the next eligible token during generation. Stress supervision is optional.
+\clearpage
+\plotfig{.84}{model_v3}{Information flow through Qwen and the phonological branch during generation.}
+\subsection{Aligning pinyin and boundaries with tokens}
+We retain Qwen's vocabulary and LM head. An incremental byte decoder emits a Chinese character only when complete. A token that yields at least one such character is \emph{eligible}. Other tokens, including punctuation, stay in the backbone and neither advance memory nor receive residuals.
+
+Let $t$ index eligible tokens, $\tau\le t$ index their history and $i$ index characters within a token. For character $c_i$, we combine its initial, final and tone with the previous eligible token's boundary $b_t$.
+\begin{equation}
+ x_i=W_p[E_s(s_i);E_f(f_i);E_t(t_i)]+W_b E_b(b_t),
+\end{equation}
+The three embeddings have dimensions 32, 64 and 16. All characters in a token share the same 8-dimensional boundary embedding. Both projections, $W_p\in\mathbb R^{128\times112}$ and $W_b\in\mathbb R^{128\times8}$, are bias-free. We add learned positions, prepend a learned pooling token and apply two Transformer layers with four heads, feed-forward width 512 and no dropout. The pooled output is $H^0_t\in\mathbb R^{128}$.
+
+\subsection{Causal convolutions and learned queries}
+Tone patterns, rhyme and connected speech span different local contexts. Seven left-padded causal convolutions of width two extract features at progressively larger scales. At layer $k=1,\ldots,7$ with dilation $d_k$,
+\begin{equation}
+ H^k_t=\mathrm{GELU}\bigl(W^k_{1}H^{k-1}_{t-d_k}+W^k_{2}H^{k-1}_t+b_k\bigr),\qquad
+ R_k=R_{k-1}+d_k,\quad R_0=1,
+\end{equation}
+We zero-pad for $t-d_k<1$. With $d_k=1$, receptive fields $R_k$ span one to eight eligible tokens (RF8). We also test $(1,1,1,4,4,8,12)$, $(1,1,1,4,8,16,32)$ and $(1,2,4,8,16,32,64)$.
+
+Following BLIP-2 \citep{li}, we learn queries $Q_k\in\mathbb R^{n_k\times128}$ with $n_k=(16,8,4,2,2,2,2,2)_k$, totaling 38. Within each scale, $\tilde Q_k=Q_k+\mathrm{SelfAttn}(Q_k)$. For each row $q$ of $\tilde Q_k$, we use unit-normalized keys $K^k_\tau=\mathrm{norm}(W^K_kH^k_\tau)$ and values $V^k_\tau=W^V_kH^k_\tau$ to compute a memory slot with layer normalization (LN).
+\begin{equation}
+\begin{aligned}
+ a^k_\tau(q)&=\exp\!\bigl(6\cos(q,K^k_\tau)\bigr),\\
+ s_{k,t}(q)&=\mathrm{LN}\!\left(q+\frac{\sum_{\tau\le t}a^k_\tau(q)\,V^k_\tau}{\sum_{\tau\le t}a^k_\tau(q)}\right).
+\end{aligned}
+\end{equation}
+A residual feed-forward network gives $M_{k,t}(q)=s_{k,t}(q)+\mathrm{MLP}_k(s_{k,t}(q))$. Stacking rows yields $M_{k,t}\in\mathbb R^{n_k\times128}$. Convolutions set the local span, while queries can access the entire prefix.
+\clearpage
+\subsection{Cross-attention for semantic context and generation}
+Since phrasing and stress depend on meaning, the branch reads Qwen's layer-7 states $h^{(7)}_\tau\in\mathbb R^{2048}$. We project them to keys and values $\tilde h^{(7)}_\tau=W_7\mathrm{LN}(h^{(7)}_\tau)\in\mathbb R^{128}$. The 38 slots query these states through four-head causal cross-attention.
+\begin{equation}
+ Z_{k,t}=\mathrm{LN}\bigl(M_{k,t}+\mathrm{CrossAttn}(M_{k,t},\tilde h^{(7)}_{\le t},\tilde h^{(7)}_{\le t})\bigr).
+\end{equation}
+Layer 7 receives no residual. Subsequent readers use all 38 latent vectors $Z$ across eight scales. The boundary and history distribution heads use their mean $\bar Z_t\in\mathbb R^{128}$.
+
+At layers $\ell=14,21$, a reader projects the self-attention output $u^{(\ell)}_t$ to $q^{(\ell)}_t=W^{(\ell)}_q\mathrm{LN}(u^{(\ell)}_t)$. It computes scale weights $\pi^{(\ell)}_{k,t}=\mathrm{softmax}_k(w^{(\ell)\top}q^{(\ell)}_t)$ and attends to each scale's slots via $r^{(\ell)}_{k,t}=\mathrm{Attn}(q^{(\ell)}_t,Z_{k,t},Z_{k,t})$. Each reader adds a gated residual with its own scalar $g_\ell$ initialized to 0.01.
+\begin{equation}
+ u^{(\ell)}_t\leftarrow u^{(\ell)}_t+\tanh(g_\ell)\,W_{\ell}\sum_{k=0}^{7}\pi^{(\ell)}_{k,t}\,r^{(\ell)}_{k,t},
+\end{equation}
+Before the LM head, $q_t=W_Qh_t\in\mathbb R^{128}$ projects the final state $h_t\in\mathbb R^{2048}$. Local attention reads the last eight eligible tokens including the current one, masking missing positions. Global attention reads all 38 slots.
+\begin{equation}
+\begin{aligned}
+ h'_t&=h_t+g^{\rm L}_t W_{\rm L}\,\mathrm{Attn}_{\rm L}(q_t,H^0_{t-7:t})+g^{\rm G}_t W_{\rm G}\,\mathrm{Attn}_{\rm G}(q_t,\{Z_{k,t}\}_{k=0}^{7}),\\
+ P(x_{t+1}\mid x_{\le t})&=\mathrm{softmax}(W_{\rm LM}h'_t),
+\end{aligned}
+\end{equation}
+The gates satisfy $(g^{\rm L}_t,g^{\rm G}_t)=\sigma(W_gh_t+b_g)$ with $b_g=(-4,-4)$. Only eligible positions receive residuals.
+\subsection{Fine-tuning objective}
+We use LoRA \citep{hu} and KL regularization. Three auxiliary heads encourage the branch to retain phonological information even when semantics alone could predict the text (Appendix~\ref{app:config}).
+
+\section{Results}
+\subsection{Full model and component ablations}
+\plotfig{.74}{data_v3}{Test perplexity (PPL), changes from pretraining and component ablations. Lower is better.}
+Starting from checkpoint P, we trained for two more epochs without local pinyin supervision (F0), with weight 0.1 (F1), or with both pinyin and stress weighted at 0.1 and 0.05 (S). \textbf{All three runs improved on P. Local pinyin supervision alone (F1) gave the lowest PPL.} Adding stress helped less than we expected. \textbf{We suspect that stress and boundary labels convey much of the same information, making joint training less efficient.}
+
+Figure~\ref{data_v3}c starts with text-only LoRA (N8). A8 adds pinyin and a final local reader, B8 adds local convolutional features, and D8 uses the full branch. RF128 widens the receptive field. \textbf{PPL fell at each step, suggesting that richer phonological input and a wider receptive field can both help during fine-tuning.}
+
+\textbf{Surprisingly, replacing real pinyin in D8 with permuted pinyin (E8) lowered PPL further.} We expected more accurate readings to help. Yet frozen Qwen's first-layer probe already recovers real pinyin at 93.78\% accuracy, versus 85.30\% for permuted pinyin. Even a character lookup reaches 99.38\%. \textbf{We suspect that real pinyin largely duplicates what Qwen already knows.} Permutation breaks the familiar correspondence and forces the branch to learn a new mapping, much as if it were learning another language. This extra learning may explain E8's small advantage.
+\clearpage
+\subsection{Pretraining from scratch}
+\plotfig{.73}{data_v3_pretrain}{Test perplexity during pretraining from scratch.}
+\textbf{The full branch outperformed the text-only baseline.} We compared it with permuted pinyin (\texttt{perm}), three wider receptive fields and stronger boundary supervision (\texttt{bndw}) under the same protocol.
+\plotfig{.73}{data_v3_pcurves_mainline}{Final test perplexity and differences from the full RF8 model.}
+\textbf{The model with the strongest boundary supervision ranked last.} We infer that giving the boundary objective too much weight interferes with next-token prediction.
+
+\textbf{When trained from scratch, RF32, RF64 and RF128 all performed worse than RF8.} We suspect that most useful phonological effects are local. Eight eligible tokens may suffice, while a wider field may make it harder to distinguish nearby cues from less relevant ones.
+\subsection{Fine-tuning from the RF8 checkpoint}
+\plotfig{.73}{data_v3_svar}{Fine-tuning trajectories and final perplexity for five variants initialized from RF8.}
+All five variants improved on the pretrained baseline. Srf32, Srf64 and Srf128 fell on either side of Sfull, but all three beat the pretrained \texttt{full} model. \textbf{The effect of widening the receptive field appears to depend on when we widen it.}
+
+\textbf{We suspect that RF8 pretraining teaches the model to favor nearby phonological cues.} If the model then assigns little weight to the newly available longer spans, widening the field during fine-tuning would barely disturb what it has learned. \textbf{Sfull also slightly outperformed Srand, suggesting a modest benefit from stress supervision.}
+\clearpage
+\subsection{Phonological knowledge after fine-tuning}
+We repeated the tests from Section 4 (Figure~\ref{probe_knowledge}). \textbf{Final-layer pinyin accuracy fell from 60.04\% to 53.46\%, while boundary F1 rose from 50.77\% to 64.00\%.} Why did the probes move in opposite directions?
+
+\textbf{We suspect that fine-tuning makes the shared representations more sensitive to meaning.} This helps identify boundaries because phrasing depends closely on semantics. Pinyin, by contrast, largely follows a fixed mapping from characters to syllables. \textbf{To continue a passage fluently, the backbone need not preserve the exact reading of every character.}
+
+Two-shot prompting also performed worse on boundaries. \textbf{Continued training for text generation may weaken in-context learning and instruction following.}
+\subsection{Quality and diversity of free continuations}
+For each of 505 test windows, we took the first 128 tokens and greedily generated up to 128 more, stopping at EOS. The boundary head supplied its own predictions throughout generation.
+\plotfig{.82}{data_v3_generation}{Greedy continuations compared with unmodified Qwen3-1.7B-Base.}
+Higher Skywork reward, Distinct-2 and MAUVE scores and a lower repeated four-gram rate indicate better performance. All four models scored slightly higher than Qwen on Skywork reward. Most also improved on MAUVE. \textbf{We take these results as evidence that phonological training improves continuation quality and reduces repetition.}
+\subsection{Autoregressive scoring and exposure bias}
+Previous PPL tests used annotated boundaries. What happens when the model predicts its own? We ran two passes over the prefix to predict and fill in boundaries. At each subsequent step, the boundary head supplied a prediction for the next eligible token.
+\begin{center}\small
+\begin{tabular}{lrrrr}\toprule
+Model & Annotated & Predicted & Missing (5) & Agreement\\\midrule
+full-42 & 35.2138 & 35.2179 & 35.2285 & 55.33\%\\
+full-43 & 35.1647 & 35.1816 & 35.1829 & 58.85\%\\
+Sfull-42 & 35.1620 & 35.1657 & 35.1704 & 58.75\%\\\bottomrule
+\end{tabular}
+\captionof{table}{Test perplexity by boundary source.}
+\label{tab:bndsource}
+\end{center}
+For all three models, PPL was lowest with annotated boundaries, intermediate with predicted boundaries and highest with missing boundaries (Table~\ref{tab:bndsource}). Predictions matched annotations only about 55\% of the time. \textbf{We attribute this gap to the boundary head’s limited accuracy during generation and the resulting exposure bias. We suspect that a stronger boundary predictor could improve text quality.}
+
+\section{Conclusions and Limitations}
+Multiscale phonological memory combines pinyin with the preceding token's boundary and feeds predicted boundaries back into autoregressive generation. \textbf{The branch yields small gains, but strong boundary supervision can hurt performance.} \textbf{Explicit pinyin may duplicate knowledge already encoded in the backbone.}
+
+Four limitations qualify these findings. First, most main experiments used a single run. More repetitions are needed to distinguish small effects from random variation.
+
+Second, \textbf{withholding explicit pinyin and boundary inputs while retaining the auxiliary heads slightly improved on the full model.} These variants had to infer phonology from semantics. We suspect that redundant inputs or mild overfitting hurt the full model and that the architecture needs further refinement.
+
+Third, using predicted boundaries slightly increased PPL. Limited training data and uneven annotation quality may explain the boundary head's low accuracy.
+
+Finally, we lacked acoustic recordings. Stronger teacher models supplied most boundary and stress labels. Future work could use recorded speech to study how acoustic cues affect generation.
+\clearpage
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\footnotesize
+\section{Online Resources}
+AI compiled and drafted the appendices.
+
+\textbf{Corpora.} We used the \href{https://huggingface.co/datasets/jackiexiao/tts-frontend-dataset/blob/main/zh_cn/prosody.txt}{Chinese prosody file from the TTS Frontend Dataset}, books from \href{https://huggingface.co/datasets/hakimi20274/chinese-literature-longcontext-1b}{Chinese Literature Long Context} and publicly available Xuges essays collected for this project. Obtain corpora and model weights under their respective licenses. The repository excludes both.
+
+\textbf{Models.} We used \texttt{Qwen/Qwen3-1.7B-Base} as the frozen backbone and \texttt{Skywork/Skywork-Reward-V2-Qwen3-8B} as the reward model, both from Hugging Face.
+
+\textbf{Tools.} PyTorch, Transformers, tokenizers, NumPy, pypinyin, G2pM, \texttt{mauve-text} (scikit-learn, scipy, faiss-cpu), \texttt{acl.sty} and \href{https://swanlab.cn}{SwanLab} for training logs.
+
+\section{Experimental Setup and Reproducibility}\label{app:config}
+\textbf{Data splits.} The short sentences mark prosodic words, prosodic phrases, intonational phrases and sentence endings with \#1--\#4. We removed the marks, kept punctuation and deduplicated the sentences, yielding 20,000/1,000/2,970 train/dev/test examples. For generation, we split the books and essays by work, deduplicated them and extracted nonoverlapping 513-token windows with at least 250 eligible positions. The splits contain 11,847/549/505 windows, with 6,065,664 training predictions per epoch. Conditions share the same texts and sample order within each seed.
+
+\textbf{Pronunciation labels.} We had no human gold standard. Using full sentences, pypinyin 0.55.0 supplied initials, finals and underlying tones (1--4, neutral 5). We checked these against the bidirectional LSTM in \href{https://pypi.org/project/g2pM/}{G2pM}, masking disagreements except for 29 contextual overrides. This left 581,074/24,307/71,397 scorable positions. Both systems can err together, as when both assign tone 3 to 长 in 颈部长度. Some rules drew on test examples. We used the same checks for long-text auxiliary labels, which served only as supervision.
+
+\textbf{Boundary labels.} Short sentences use the original TTS annotations. We had no listening-based labels or measurements of stress, pitch or duration. For evaluation we merged levels 2--4 and excluded sentence endings. A two-layer bidirectional GRU and punctuation rules supplied long-text pseudo-labels.
+
+\textbf{Probes and prompts.} Each retokenized prefix supplied a 2,048-dimensional final-token state. The three pinyin heads had 26, 45 and 6 outputs. A five-way boundary head used the binary evaluation above, with a separate score away from punctuation. We ran the frozen backbone in BF16 and trained FP32 probes for 10 epochs at $10^{-3}$ with batches of 1,024 positions and seeds 42--44. For 500 fixed sentences, parentheses marked target characters and vertical bars marked gaps. We requested only numbered pinyin or a binary answer, with zero or two training examples, greedy decoding and batches of 32. Malformed answers counted as errors. Boundary scores use joint checkpoint selection across four heads before cleaning. Pinyin scores use a three-head rerun after cleaning.
+
+\textbf{Warm start.} The previous pipeline pretrained the branch alone for 10 epochs on 2,000 windows. V3 instead initializes module \texttt{m} from \texttt{runs/E45/jointC-phone-8-\{seed\}.pt}, covering the initial, final, tone and boundary encoders, convolutions and query memory. We load Qwen with frozen base weights and randomly initialize Bridge (semantic fusion, local and global readers, boundary and history heads). The local pinyin head stays frozen in P.
+
+\textbf{Optimization.} P trains on all long-text windows for two epochs with AdamW, learning rate $10^{-4}$, gradient clipping at 1 and batch size times maximum window length $\le 1,280$ (two full windows). We select the lowest development NLL. Seed 42 supplies the main results. Seed 43 repeats pretraining from scratch in Section 6.2. F0, F1 and S each start from P's \texttt{best.pt} and train for two more epochs. S starts directly from P.
+
+\textbf{Implementation.} We train rank-8 LoRA on query and value projections in all 28 layers as $W+BA$ without explicit $\alpha/r$ scaling. We also train the branch, Bridge and readers at zero-based indices 13 and 20. Each reader uses a normalized linear query, a softmax over eight scales, within-scale attention, a scalar gate initialized at 0.01 and a bias-free output projection. RF8 uses seven unit dilations. Fusion reads layer 7 (index 6). Final local and global readers use eight eligible tokens and 38 slots respectively, with gate biases $-4$ and bias-free projections. Only eligible positions receive residuals.
+
+\textbf{Evaluation.} Test PPL exponentiates mean NLL over valid predictions. Standard loss and PPL use annotated boundaries. Predicted boundaries increase PPL by 0.004--0.017 with 55--59\% agreement. The F1-42 boundary probe averaged 64.00\% F1 across seeds on 73,038 positions. Generation evaluation is complete for all reported models, including the unmodified Qwen baseline, F0/F1 generation statistics, Skywork rewards and MAUVE scores; few-shot retesting covers the pinyin two-shot and boundary zero-shot conditions reported here. We discard V2/E6 scores.
+
+For 505 fixed windows we use 128 prompt tokens and generate up to 128 tokens greedily, stopping at EOS. Metrics include Skywork reward, Distinct-2, repeated four-gram rate, mean length and MAUVE. MAUVE uses frozen Qwen final-layer features and averages five seeds per cluster count (8, 16, 32). An earlier probe setup used 50 epochs, training-set feature standardization, 2,000 training and 200 development windows and an encoder learning rate of $10^{-4}$.
+
+\subsection{Autoregressive generation}
+We run two passes over the prompt, initially using missing class 5 and then shifting each predicted boundary to the next eligible token. At each step the LM head chooses the next token and the boundary head predicts the boundary at the last eligible position from $\bar Z_t$. When a token completes a Chinese character, its parsed pinyin and the previous boundary update memory. The boundary prediction affects only the next eligible position.
+
+\subsection{LoRA, KL regularization and auxiliary heads}
+LoRA, the phonological branch, both readers and Bridge together have about six million trainable parameters. KL regularization helps preserve the base model's language ability.
+\begin{equation}
+ \mathcal L=\bar{\mathcal L}_{\rm LM}+0.1\,D_{\rm KL}(p_0\Vert p_\theta)+\mathcal L_{\rm aux},\qquad
+ \bar{\mathcal L}_{\rm LM}=-\frac{1}{|V|}\sum_{t\in V}\log p_\theta(x_{t+1}\mid x_{\le t}),
+\end{equation}
+Here $p_\theta$ and $p_0$ are the adapted and frozen next-token distributions. We average both terms over valid prediction positions $V$. Auxiliary supervision encourages retention of phonology without directly predicting the next token.
+\begin{equation}
+ \mathcal L_{\rm aux}=
+ \begin{cases}
+ 0.05\,\mathcal L_{\rm bnd}+0.05\,\mathcal L_{\rm hist}, & \text{P / F0},\\
+ 0.1\,\mathcal L_{\rm py}+0.05\,\mathcal L_{\rm bnd}+0.05\,\mathcal L_{\rm hist}, & \text{F1},\\
+ 0.1\,\mathcal L_{\rm py}+0.05\,\mathcal L_{\rm bnd}+0.05\,\mathcal L_{\rm hist}+0.05\,\mathcal L_{\rm stress}, & \text{S}.
+ \end{cases}
+\end{equation}
+P and F0 supervise boundaries and history. F1 adds local pinyin and S adds both pinyin and stress. Only the boundary head remains at inference. V3 ablations trained from scratch omit auxiliary losses.
+
+\section{Earlier Architectures and Historical Results}
+V1 (finalized December 21--22) and V2 combined character and pinyin embeddings, causal convolutions, query memory and readers at layers 14 and 21. V2 introduced layer-7 fusion, two gated readers before the LM head and auxiliary supervision. Boundaries served only as targets. V3 removes character embeddings from the branch and feeds back the previous eligible token's predicted boundary. Earlier ablations, RF32/RF128 experiments and V2/E6 retests and generation scores are therefore separate from V3 results.
+\begin{center}
+\begin{tabular}{lrrr}\toprule
+Added branch & Seed 42 & Seed 43 & Mean\\\midrule
+None &35.2331&35.2078&35.2204\\
+Characters &35.1975&35.1825&35.1900\\
+Characters and convolutions &35.2338&35.2141&35.2239\\
+Character memory &35.1958&35.1716&\textbf{35.1837}\\
+Memory plus pinyin &35.2110&35.1744&35.1927\\
+Permuted code &35.1987&35.1842&35.1915\\\bottomrule
+\end{tabular}
+\captionof{table}{V1 long-text test PPL with LoRA and KL regularization. Unmodified Qwen scored 37.3013 in one run.}
+\end{center}
+Fine-tuning alone yielded most of the gain (37.30 to 35.22). Character memory improved on LoRA by about 0.10\%. Convolutions alone hurt slightly, while query memory gave the best result. Permuted codes beat pinyin for seed 42 and trailed slightly for seed 43. Across receptive fields of 32, 64 and 128, all eight pinyin-minus-character differences were positive (0.0003--0.0170), with no monotonic trend.
+
+\textbf{Early probes.} In the RF8 character-plus-pinyin model, final-character syllable accuracy fell from 71.84\% and 76.13\% before convolution to 0.45\% and 0.51\% at layer 7. Mean-pooled and task-query memory probes scored about 0.40\%, below the most frequent syllable (4.53\%). After task-query supervision and independent probe refitting, distribution error over the last 128 positions (JS$\times100$) fell from 3.79 to 3.13, beating the corpus prior (3.64). Syllable accuracy rose from 0.40\% to 2.31\%. Memory captured sound distributions better than individual readings.
+
+An early mean-pooled probe collapsed to 0.36\% accuracy. Development loss selected epoch 4, when 99.96\% of predictions were identical. Training all 50 epochs reached only 0.446\%. Task-query initialization prevented collapse. Limiting large-scale contributions on an earlier corpus yielded 35.055, 35.048 and 35.041. Different samples preclude direct comparison.
+
+\textbf{Data and boundaries.} In early experiments, 75.4\% of level-3 and level-4 training boundaries were adjacent to punctuation. Feeding bidirectional GRU labels back directly risked future leakage, so they served only as targets. Stress, fundamental frequency and duration were unavailable. On short test sentences, pypinyin and G2pM disagreed at 1,669 positions. Excluding rule matches left probe accuracy at 93.78\% against automatic labels.
+\clearpage
+\begin{thebibliography}{}
+\bibitem[Hu et al.(2022)]{hu} Edward Hu et al. 2022. LoRA: Low-rank adaptation of large language models. ICLR.
+\bibitem[Li et al.(2023)]{li} Junnan Li et al. 2023. BLIP-2: Bootstrapping language-image pre-training with frozen image encoders and large language models. ICML.
+\bibitem[Sun et al.(2021)]{sun} Zijun Sun et al. 2021. ChineseBERT: Chinese pretraining enhanced by glyph and pinyin information. ACL-IJCNLP.
+\bibitem[Yang et al.(2025)]{yang} An Yang et al. 2025. Qwen3 technical report. arXiv:2505.09388.
+\bibitem[Alayrac et al.(2022)]{alayrac} Jean-Baptiste Alayrac et al. 2022. Flamingo: a visual language model for few-shot learning. NeurIPS.
+\bibitem[Borsos et al.(2023)]{borsos23} Zalán Borsos et al. 2023. AudioLM: a language modeling approach to audio generation. IEEE/ACM TASLP.
+\bibitem[Chen et al.(2022)]{chen22span} Xueyuan Chen et al. 2022. A character-level span-based model for Mandarin prosodic structure prediction. ICASSP.
+\bibitem[Park and Lee(2020)]{g2pm} Kyubyong Park and Seanie Lee. 2020. g2pM: A neural grapheme-to-phoneme conversion package for Mandarin Chinese based on a new open benchmark dataset. Interspeech.
+\bibitem[Hewitt and Manning(2019)]{hewitt} John Hewitt and Christopher D. Manning. 2019. A structural probe for finding syntax in word representations. NAACL.
+\bibitem[Houlsby et al.(2019)]{houlsby} Neil Houlsby et al. 2019. Parameter-efficient transfer learning for NLP. ICML.
+\bibitem[Ji et al.(2026)]{ji26} Xiaozhe Ji et al. 2026. Phonological knowledge of Chinese characters in language models. arXiv:2611.05803.
+\bibitem[Li et al.(2011)]{li11} Ya Li et al. 2011. Hierarchical stress modeling in Mandarin text-to-speech. Interspeech.
+\bibitem[Zhang et al.(2024)]{llamaadapter} Renrui Zhang et al. 2024. LLaMA-Adapter: Efficient fine-tuning of language models with zero-init attention. ICLR.
+\bibitem[Luo et al.(2023)]{luo23} Yun Luo et al. 2023. An empirical study of catastrophic forgetting in large language models during continual fine-tuning. arXiv:2308.08747.
+\bibitem[Tenney et al.(2019)]{tenney} Ian Tenney et al. 2019. BERT rediscovers the classical NLP pipeline. ACL.
+\bibitem[Wang et al.(2023)]{wang23pinyin} Baojun Wang et al. 2023. Exploring the usage of Chinese pinyin in pretraining. arXiv:2310.04960.
+\bibitem[Yang et al.(2024)]{yang24} Haoran Yang et al. 2024. Unveiling the generalization power of fine-tuned large language models. NAACL.
+\bibitem[Zhang et al.(2020)]{zhang20tts} Yang Zhang et al. 2020. Unified Mandarin TTS front-end based on distilled BERT model. arXiv:2012.15404.
+\end{thebibliography}
+\end{document}
+
+

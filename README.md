@@ -1,6 +1,6 @@
 # 多尺度语音记忆：显式读音与韵律能否帮助小模型写好中文？
 
-**项目报告**：[report/report.pdf](report/report.pdf)（中文工作稿，ACL 单栏格式，6 页；源码 [report/report.tex](report/report.tex)）。
+**项目报告**：[report/report.pdf](report/report.pdf)（最终版，ACL 单栏格式，9 页英文全文；源码 [report/report_en.tex](report/report_en.tex) 与图表脚本见 `report/`）。
 
 本研究以 Qwen3-1.7B-Base 为底座，检查显式拼音与韵律边界信息能否改善中文续写。报告先在冻结模型上做逐层线性探针与直接提问，测量模型原本拥有多少读音/边界知识；再在文本主干之外加入一条只读历史的语音分支（多尺度因果卷积、可学习查询记忆、第 7 层语义融合、第 14/21 层及 LM Head 前读取），并用困惑度、探针、Skywork 奖励、Distinct-2、重复四元组与 MAUVE 评测其效果。
 
@@ -28,7 +28,7 @@
 3. 每出一个新结果就更新 README 的表格与 `results/` 下的曲线/CSV/JSON，并推送 GitHub。
 4. 暂未做/受限项：MAUVE（老服务器环境缺 `mauve` 模块）、F0/F1 生成后的 Skywork 评分（生成完成后处理）、种子 43 的其余非优先复测。
 
-## V3 实验结果（截至 2026-12-24 08:33，种子 42 为主）
+## V3 实验结果（截至 2026-12-25，全部实验完成）
 
 所有 PPL 由测试集平均负对数似然 `exp(test_nll)` 计算；V3 结果使用修正后的语音分支（只输入拼音/边界 embedding），旧 V2/E6 数字不再使用。
 
@@ -225,17 +225,19 @@
 
 | 路径 | 内容 |
 |---|---|
-| `report/` | 中文报告 `report.pdf` / `report.tex`、图 `model.pdf` / `layers.pdf`、绘图脚本 `plots.py`、开题说明 `proposal.txt` |
+| `report/` | 最终报告 `report.pdf`（9 页）、源码 `report_en.tex`、`acl.sty`、报告用 8 张图 PDF 与绘图脚本 `scripts/` |
 | `prosody/` | 音韵编码、因果膨胀卷积、查询槽记忆、增量解码、训练与前向模块 |
 | `experiments/E2/` | V1 长文本组件消融与数据预处理（`train.py`、`prepE2.py` 等） |
 | `experiments/E45/` | E4 动态槽探针与 E5 纯语音预训练脚本 |
 | `experiments/E6/` | V2 生成主实验脚本（E6 四组训练、生成、`after42.sh`） |
-| `experiments/V3/` | 修正后的语音分支/边界 embedding 版本：完整模型预训练 `pretrain_full_v3.py`、从预训练检查点微调 `train_from_full_v3.py`、重音辅助头 `train_from_full_v3_stress.py`、组件消融与 RF 训练 `train_ablation_v3.py`、带预测边界回填的生成 `generate_v3.py`、带前缀边界预测的 few-shot 复测 `gen_e6_retest_v3.py`、探针复测 `retest_probe_v3.py`、顺序队列脚本 `run_pretrain_v3.sh` / `run_finetune_v3.sh` / `run_stress_v3.sh` |
+| `experiments/V3/` | V3 语音分支/边界 embedding 版本：`pretrain_full_v3.py`、`train_from_full_v3.py`、`train_from_full_v3_stress.py`、`train_ablation_v3.py`、`generate_v3.py`、`gen_e6_retest_v3.py`、`retest_probe_v3.py` 及队列脚本 |
+| `experiments/V3_latest/` | 最终结果实际使用脚本：`pretrain_curve_v3.py`（11 个从头变体曲线）、`train_svar_v3.py`（Svar 微调曲线）、`generate_svar_v3.py`、`eval_bnd_source.py`、`score_sfull.py`、`score_f0f1.py`、`score_qwen.py`、`generate_qwen_base.py` |
 | `experiments/V2/` | V2 组件消融、大感受野门控/尺度先验与探针脚本 |
 | `experiments/eval/` | Skywork 奖励评分 `score_gen42.py`、MAUVE `mauve_gen42.py`、译文/原文 OOD 困惑度 `eval_ood_e2.py` |
-| `results/` | seed 42 生成统计、Skywork 奖励评分、MAUVE 结果与 OOD 对照 JSON |
-| `docs/` | 设计记录、数据接口与早期实验结果 |
-| `scripts/`、`tests/`、`configs/` | 工具脚本、单元测试与配置 |
+| `data/` | 最终实验数据表（`v3_*.csv/json`，含冻结 Qwen 逐层探针 `v3_frozen_probes.csv` 与数据清单） |
+| `results/` | 全部最终实验原始导出：11 变体 seed42/43 曲线、Svar 微调曲线、N8/消融、2×2 交互、边界输入来源评测、生成统计/Skywork/MAUVE（含 Qwen 基线）、探针与 few-shot 复测 |
+| `docs/` | 设计记录、实验总结 `EXPERIMENT_SUMMARY.md`、网络资源清单 `NETWORK_RESOURCES.md` 与早期实验结果 |
+| `scripts/`、`tests/`、`configs/` | 工具脚本、绘图脚本、单元测试与配置 |
 
 ## 复现报告
 
@@ -243,8 +245,8 @@
 
 ```bash
 cd report
-xelatex report.tex
-xelatex report.tex
+xelatex report_en.tex
+xelatex report_en.tex
 ```
 
 ## 运行实验代码

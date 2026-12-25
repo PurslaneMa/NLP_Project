@@ -1,0 +1,7 @@
+experiment,description,seed,test_nll,ppl,delta_ppl_vs_A8,status,source
+N8,纯文本 LoRA（无语音分支，基线）,42,3.562020,35.2343,+0.0142,done,results/v3_figure_data_seed42.csv + README.md V3 table
+A8,拼音 + 末层局部读取,42,3.561617,35.2201,+0.0000,done,results/v3_figure_data_seed42.csv + README.md V3 table
+B8,拼音 + 局部卷积读取,42,3.561229,35.2064,-0.0137,done,results/v3_figure_data_seed42.csv + README.md V3 table
+D8,完整分支 + 边界（RF8）,42,3.560078,35.1660,-0.0541,done,results/v3_figure_data_seed42.csv + README.md V3 table
+E8,置换拼音 + 边界,42,3.560136,35.1680,-0.0521,done,results/v3_figure_data_seed42.csv + README.md V3 table
+D128,完整分支 + 边界（RF128，启用长度门控/尺度先验）,42,3.559628,35.1501,-0.0700,done,results/v3_figure_data_seed42.csv + README.md V3 table

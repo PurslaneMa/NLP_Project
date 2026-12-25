@@ -1,0 +1,21 @@
+variant,step,metric,loss,ppl,include_in_figure,exclusion_reason,source
+full,1185,test_loss,3.582882114,35.9771,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,2370,test_loss,3.577240629,35.7747,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,3554,test_loss,3.572997662,35.6232,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,4739,test_loss,3.570622202,35.5387,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,5924,test_loss,3.568191506,35.4524,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,7109,test_loss,3.567005810,35.4104,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,8294,test_loss,3.565827593,35.3687,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,9478,test_loss,3.564482181,35.3212,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,10663,test_loss,3.562438705,35.2491,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+full,11848,test_nll,3.561439445,35.2138,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,1185,test_loss,3.582815814,35.9747,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,2370,test_loss,3.577274272,35.7759,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,3554,test_loss,3.573431731,35.6387,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,4739,test_loss,3.570750788,35.5433,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,5924,test_loss,3.568290587,35.4559,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,7109,test_loss,3.567086614,35.4133,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,8294,test_loss,3.565661777,35.3628,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,9478,test_loss,3.564818029,35.3330,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,10663,test_loss,3.562885039,35.2648,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl
+text,11848,test_nll,3.561975880,35.2327,yes,,results/v3_pretrain_curves_seed42.csv + results/curves/Pcurves_{variant}-42.jsonl

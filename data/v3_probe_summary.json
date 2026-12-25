@@ -1,0 +1,31 @@
+{
+  "source": "README.md V3 results (冻结 Qwen 第 2 节已有效) + report/plots.py fig_layers arrays",
+  "frozen_qwen": {
+    "pinyin_full_layer1_acc": 93.78,
+    "pinyin_permuted_layer1_acc": 85.3,
+    "pinyin_full_final_acc": 60.04,
+    "pinyin_permuted_final_acc": 49.63,
+    "single_char_lookup_acc": 99.38,
+    "direct_question_zero_shot_acc": 0.12,
+    "direct_question_two_shot_acc": 25.05,
+    "boundary_probe_selected_layer_f1": 50.77,
+    "boundary_probe_no_punct_f1": 38.2,
+    "punctuation_rule_f1": 70.05,
+    "direct_question_zero_shot_boundary_f1": 19.96,
+    "direct_question_two_shot_boundary_f1": 7.6
+  },
+  "v3_final_model_F1-42_retest": {
+    "pinyin_probe_acc": 53.46,
+    "n_positions": 71397,
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "note": "seed 42/43/44 mean; lower than frozen original same-task 60.04",
+    "boundary_probe_f1": 64.0,
+    "boundary_probe_positions": 73038,
+    "boundary_probe_note": "README updated 2026-12-24 00:57; seed mean, higher than frozen original 50.77"
+  },
+  "not_used_from_report_tex": "old V2/E6 retest values (e.g. 62.33) are superseded by README V3"
+}
